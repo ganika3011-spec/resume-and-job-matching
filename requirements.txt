@@ -1,0 +1,7 @@
+Flask
+pymupdf
+spacy
+pandas
+openpyxl
+scikit-learn
+gunicorn

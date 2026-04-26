@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Resume Screening AI</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    
+<div class="dashboard">
+    <div class="header">
+        <h1>Resume Screening AI</h1>
+        <p>Upload a resume to automatically extract information, categorize it, and receive job recommendations.</p>
+    </div>
+
+    <!-- Upload Section -->
+    <div class="glass-card upload-section">
+        <div class="mode-toggle">
+            <button class="toggle-btn active" id="toggle-single">Single Resume</button>
+            <button class="toggle-btn" id="toggle-bulk">Bulk Matching</button>
+        </div>
+
+        <form id="upload-form" action="/pred" method="post" enctype="multipart/form-data">
+            <input type="hidden" name="mode" id="mode-input" value="single">
+            
+            <div class="job-req-container" id="job-req-container">
+                <label for="job-req">Job Requirements / Needs</label>
+                <textarea id="job-req" name="job_requirements" class="job-req-textarea" placeholder="E.g., Looking for a Python Developer with React and SQL experience..."></textarea>
+            </div>
+
+            <div class="upload-zone" id="upload-zone">
+                <div class="upload-icon">
+                    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="17 8 12 3 7 8"></polyline>
+                        <line x1="12" y1="3" x2="12" y2="15"></line>
+                    </svg>
+                </div>
+                <div class="upload-text">Drag & Drop your Resume here</div>
+                <div class="upload-subtext" id="upload-subtext">Supports PDF and TXT files</div>
+                <input type="file" id="file-upload" name="resume" accept=".pdf, .txt" required>
+            </div>
+            
+            <div id="file-name" class="file-name-display"></div>
+            
+            <button type="submit" id="submit-btn" class="submit-btn" disabled>Analyze Resume</button>
+            
+            <div id="loading-overlay" class="loading-overlay">
+                <div class="spinner"></div>
+                <div>Our AI is analyzing the resume...</div>
+            </div>
+        </form>
+
+        {% if message %}
+        <div class="error-message">
+            {{ message }}
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Results Section -->
+    {% if predicted_category %}
+    <div class="results-grid">
+        
+        <!-- AI Predictions Card -->
+        <div class="glass-card result-card">
+            <h3>AI Categorization</h3>
+            <p class="primary-val">{{ predicted_category }}</p>
+        </div>
+
+        <div class="glass-card result-card">
+            <h3>Recommended Job</h3>
+            <p class="primary-val">{{ recommend_job }}</p>
+        </div>
+
+        <!-- Personal Info Card -->
+        <div class="glass-card result-card full-width">
+            <h3>Personal Information</h3>
+            <div class="info-row">
+                <span class="info-label">Name</span>
+                <span class="info-value">{{ name if name else 'Not Found' }}</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">Phone No</span>
+                <span class="info-value">{{ phone if phone else 'Not Found' }}</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">Email</span>
+                <span class="info-value">{{ email if email else 'Not Found' }}</span>
+            </div>
+        </div>
+
+        <!-- Skills Card -->
+        <div class="glass-card result-card full-width">
+            <h3>Extracted Skills</h3>
+            {% if extracted_skills %}
+            <div class="tags-container">
+                {% for skill in extracted_skills %}
+                <span class="tag">{{ skill }}</span>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p style="color: var(--text-secondary);">No skills found.</p>
+            {% endif %}
+        </div>
+
+        <!-- Education Card -->
+        <div class="glass-card result-card full-width">
+            <h3>Education</h3>
+            {% if extracted_education %}
+            <div class="tags-container">
+                {% for edu in extracted_education %}
+                <span class="tag edu">{{ edu }}</span>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p style="color: var(--text-secondary);">No education found.</p>
+            {% endif %}
+        </div>
+
+    </div>
+    {% endif %}
+
+    <!-- Bulk Results Section -->
+    {% if bulk_results %}
+    <div class="glass-card leaderboard-container" style="margin-top: 2rem;">
+        <h3 style="margin-bottom: 1rem;">Candidate Leaderboard</h3>
+        <table class="leaderboard-table">
+            <thead>
+                <tr>
+                    <th>Rank</th>
+                    <th>Candidate Details</th>
+                    <th>Predicted Category</th>
+                    <th>Match Score</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for res in bulk_results %}
+                <tr>
+                    <td>#{{ loop.index }}</td>
+                    <td style="max-width: 300px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ res.resume_snippet }}</td>
+                    <td>{{ res.category }}</td>
+                    <td class="match-score">{{ res.match_score }}%</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+
+</div>
+
+<script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>

@@ -250,123 +250,124 @@ def resume():
 
 @app.route("/pred",methods=["POST"])
 def pred():
-    if 'resume' in request.files:
-        file = request.files["resume"]
-        filename= file.filename
-        mode = request.form.get("mode", "single")
-        
-        if mode == "bulk":
-            job_requirements = request.form.get("job_requirements", "").strip()
-            req_skills = set([s.lower() for s in extract_skills_from_resume(job_requirements)])
+    try:
+        if 'resume' in request.files:
+            file = request.files["resume"]
+            filename= file.filename
+            mode = request.form.get("mode", "single")
             
-            if filename.endswith('.csv'):
-                try:
-                    df = pd.read_csv(file)
-                except:
-                    file.seek(0)
+            if mode == "bulk":
+                job_requirements = request.form.get("job_requirements", "").strip()
+                req_skills = set([s.lower() for s in extract_skills_from_resume(job_requirements)])
+                
+                if filename.endswith('.csv'):
                     try:
-                        df = pd.read_csv(file, encoding='latin1')
+                        df = pd.read_csv(file)
                     except:
                         file.seek(0)
-                        df = pd.read_csv(file, encoding='utf-8', errors='ignore')
-            elif filename.endswith('.xlsx'):
-                df = pd.read_excel(file)
-            else:
-                return render_template('resume.html', message='Invalid file format for bulk. Please upload CSV or XLSX.')
-            
-            # Find the text column
-            text_col = None
-            for col in df.columns:
-                if str(col).lower() in ['resume', 'text', 'description', 'resume_text', 'contents']:
-                    text_col = col
-                    break
-            
-            if not text_col and len(df.columns) > 0:
-                text_col = df.columns[0]
-                
-            if not text_col:
-                return render_template('resume.html', message='Could not find a valid text column in the file.')
-                
-            id_col = None
-            for col in df.columns:
-                col_lower = str(col).lower()
-                if col_lower in ['id', 'name', 'candidate', 'candidate name', 'applicant', 'candidate id']:
-                    id_col = col
-                    break
-                
-            bulk_results = []
-            req_lower = job_requirements.lower()
-            
-            for index, row in df.iterrows():
-                text = str(row[text_col])
-                if pd.isna(text) or text.strip() == "" or text.strip().lower() == "nan":
-                    continue
-                    
-                predicted_category = predict_category(text)
-                candidate_skills = extract_skills_from_resume(text)
-                cand_skills_set = set([s.lower() for s in candidate_skills])
-                
-                # Calculate Match Score
-                match_score = 0
-                
-                # 1. Skill Match (Weight 70%)
-                if len(req_skills) > 0:
-                    overlap = req_skills.intersection(cand_skills_set)
-                    skill_score = (len(overlap) / len(req_skills)) * 70
-                    match_score += skill_score
-                
-                # 2. Category Match (Weight 30%)
-                if job_requirements:
-                    # Exact category match bonus
-                    if predicted_category.lower() in req_lower or req_lower in predicted_category.lower():
-                        match_score += 30
-                    # Fuzzy word match bonus
-                    elif any(word in predicted_category.lower() for word in req_lower.split() if len(word) > 3):
-                        match_score += 15
-                
-                match_score = int(min(match_score, 100))
-                
-                if id_col and not pd.isna(row[id_col]):
-                    display_name = str(row[id_col])
+                        try:
+                            df = pd.read_csv(file, encoding='latin1')
+                        except:
+                            file.seek(0)
+                            df = pd.read_csv(file, encoding='utf-8', errors='ignore')
+                elif filename.endswith('.xlsx'):
+                    df = pd.read_excel(file)
                 else:
-                    display_name = f"Candidate #{index + 1}"
+                    return render_template('resume.html', message='Invalid file format for bulk. Please upload CSV or XLSX.')
                 
-                # If requirements are provided, filter by score > 0
-                if not job_requirements or match_score > 0:
-                    bulk_results.append({
-                        "resume_snippet": display_name,
-                        "category": predicted_category,
-                        "match_score": match_score
-                    })
+                # Find the text column
+                text_col = None
+                for col in df.columns:
+                    if str(col).lower() in ['resume', 'text', 'description', 'resume_text', 'contents']:
+                        text_col = col
+                        break
                 
-            # Sort by match score descending
-            bulk_results = sorted(bulk_results, key=lambda x: x['match_score'], reverse=True)
-            
-            if len(bulk_results) == 0 and job_requirements:
-                return render_template('resume.html', message='No candidates matched your job requirements. Try broader terms like "Python" or "Java".')
-            
-            return render_template('resume.html', bulk_results=bulk_results)
+                if not text_col and len(df.columns) > 0:
+                    text_col = df.columns[0]
+                    
+                if not text_col:
+                    return render_template('resume.html', message='Could not find a valid text column in the file.')
+                    
+                id_col = None
+                for col in df.columns:
+                    col_lower = str(col).lower()
+                    if col_lower in ['id', 'name', 'candidate', 'candidate name', 'applicant', 'candidate id']:
+                        id_col = col
+                        break
+                    
+                bulk_results = []
+                req_lower = job_requirements.lower()
+                
+                for index, row in df.iterrows():
+                    text = str(row[text_col])
+                    if pd.isna(text) or text.strip() == "" or text.strip().lower() == "nan":
+                        continue
+                        
+                    predicted_category = predict_category(text)
+                    candidate_skills = extract_skills_from_resume(text)
+                    cand_skills_set = set([s.lower() for s in candidate_skills])
+                    
+                    # Calculate Match Score
+                    match_score = 0
+                    
+                    # 1. Skill Match (Weight 70%)
+                    if len(req_skills) > 0:
+                        overlap = req_skills.intersection(cand_skills_set)
+                        skill_score = (len(overlap) / len(req_skills)) * 70
+                        match_score += skill_score
+                    
+                    # 2. Category Match (Weight 30%)
+                    if job_requirements:
+                        if predicted_category.lower() in req_lower or req_lower in predicted_category.lower():
+                            match_score += 30
+                        elif any(word in predicted_category.lower() for word in req_lower.split() if len(word) > 3):
+                            match_score += 15
+                    
+                    match_score = int(min(match_score, 100))
+                    
+                    if id_col and not pd.isna(row[id_col]):
+                        display_name = str(row[id_col])
+                    else:
+                        display_name = f"Candidate #{index + 1}"
+                    
+                    if not job_requirements or match_score > 0:
+                        bulk_results.append({
+                            "resume_snippet": display_name,
+                            "category": predicted_category,
+                            "match_score": match_score
+                        })
+                    
+                bulk_results = sorted(bulk_results, key=lambda x: x['match_score'], reverse=True)
+                
+                if len(bulk_results) == 0 and job_requirements:
+                    return render_template('resume.html', message='No candidates matched your job requirements.')
+                
+                return render_template('resume.html', bulk_results=bulk_results)
 
-        else:
-            if filename.endswith('.pdf'):
-                text = pdf_to_text(file)
-            elif filename.endswith('.txt'):
-                text = file.read().decode('utf-8')
             else:
-                return render_template('resume.html',message = 'Invalid file format, Please upload a PDF or TXT file..')
+                if filename.endswith('.pdf'):
+                    text = pdf_to_text(file)
+                elif filename.endswith('.txt'):
+                    text = file.read().decode('utf-8')
+                else:
+                    return render_template('resume.html',message = 'Invalid file format, Please upload a PDF or TXT file..')
 
-            predicted_category =predict_category(text)
+                predicted_category =predict_category(text)
+                recommend_job = job_recommendation(text)
+                phone = extract_contact_number_from_resume(text)
+                email = extract_email_from_resume(text)
+                extracted_skills = extract_skills_from_resume(text)
+                extracted_education = extract_education_from_resume(text)
+                name = extract_name_from_resume(text)
 
-            recommend_job = job_recommendation(text)
-            phone = extract_contact_number_from_resume(text)
-            email = extract_email_from_resume(text)
-            extracted_skills = extract_skills_from_resume(text)
-            extracted_education = extract_education_from_resume(text)
-            name = extract_name_from_resume(text)
-
-            return render_template('resume.html', predicted_category= predicted_category, recommend_job=recommend_job, phone=phone,name=name,email=email,extracted_skills=extracted_skills,extracted_education=extracted_education)
-    else:
-        return render_template('resume.html', message="No resume file uploaded")
+                return render_template('resume.html', predicted_category= predicted_category, recommend_job=recommend_job, phone=phone,name=name,email=email,extracted_skills=extracted_skills,extracted_education=extracted_education)
+        else:
+            return render_template('resume.html', message="No resume file uploaded")
+    except Exception as e:
+        import traceback
+        error_msg = f"Error: {str(e)}\n{traceback.format_exc()}"
+        print(error_msg)
+        return render_template('resume.html', message=f"Internal Error: {str(e)}. Check logs for details.")
 
 if __name__=="__main__":
     app.run(debug=True)

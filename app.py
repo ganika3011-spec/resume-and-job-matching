@@ -108,6 +108,7 @@ def extract_skills_from_resume(text):
         'Electrical Engineering', 'Operations Manager', 'Python Developer', 'DevOps Engineer', 
         'Network Security Engineer', 'PMO', 'Database', 'Hadoop', 'ETL Developer', 'DotNet Developer', 
         'Blockchain', 'Testing',
+        'Full Stack Developer', 'Frontend Developer', 'Backend Developer', 'Web Developer',
         'Python', 'Data Analysis', 'Machine Learning', 'Communication', 'Project Management', 'Deep Learning', 'SQL',
         'Tableau',
         'Java', 'C++', 'JavaScript', 'HTML', 'CSS', 'React', 'Angular', 'Node.js', 'MongoDB', 'Express.js', 'Git',
@@ -348,8 +349,12 @@ def pred():
                     if job_requirements:
                         if predicted_category.lower() in req_lower or req_lower in predicted_category.lower():
                             match_score += 30
-                        elif any(word in predicted_category.lower() for word in req_lower.split() if len(word) > 3):
-                            match_score += 15
+                    
+                    # 3. Direct Text Match (Literal Keyword Search)
+                    if job_requirements and req_lower in text.lower():
+                        match_score = max(match_score, 95)
+                    elif job_requirements and any(word in text.lower() for word in req_lower.split() if len(word) > 4):
+                        match_score = max(match_score, 40)
                     
                     match_score = int(min(match_score, 100))
                     

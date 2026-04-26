@@ -13,7 +13,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     let currentMode = 'single';
 
-    if(toggleSingleBtn && toggleBulkBtn) {
+    if (toggleSingleBtn && toggleBulkBtn) {
         toggleSingleBtn.addEventListener('click', () => setMode('single'));
         toggleBulkBtn.addEventListener('click', () => setMode('bulk'));
     }
@@ -28,7 +28,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (mode === 'single') {
             toggleSingleBtn.classList.add('active');
             toggleBulkBtn.classList.remove('active');
-            jobReqContainer.style.display = 'none';
+            jobReqContainer.style.display = 'block'; // Show for matching in single mode
             uploadSubtext.textContent = 'Supports PDF and TXT files';
             fileInput.accept = '.pdf, .txt';
         } else {
@@ -74,7 +74,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function handleDrop(e) {
         let dt = e.dataTransfer;
         let files = dt.files;
-        
+
         if (files.length) {
             fileInput.files = files;
             updateFileName();
@@ -95,7 +95,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 isValid = true;
             }
 
-            if(isValid) {
+            if (isValid) {
                 fileNameDisplay.textContent = `Selected: ${fileInput.files[0].name}`;
                 fileNameDisplay.style.color = 'var(--success)';
                 fileNameDisplay.style.display = 'block';

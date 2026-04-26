@@ -304,35 +304,75 @@ def pred():
                 else:
                     return render_template('resume.html', message='Invalid file format for bulk. Please upload CSV or XLSX.')
                 
-                # Find the text column
+                # Improved text column detection with exclusions
                 text_col = None
-                for col in df.columns:
-                    if str(col).lower() in ['resume', 'text', 'description', 'resume_text', 'contents']:
-                        text_col = col
-                        break
+                ignore_keywords = ['email', 'id', 'phone', 'mobile', 'name', 'address', 'date', 'url', 'link']
                 
+                # Priority 1: Direct matches for resume/text
+                for col in df.columns:
+                    col_name = str(col).lower()
+                    if any(k in col_name for k in ['resume', 'text', 'description', 'content', 'cv', 'profile']):
+                        # Ensure it's not an exclusionary name (like "Candidate_Email_Description")
+                        if not any(ik in col_name for ik in ignore_keywords):
+                            text_col = col
+                            break
+                
+                # Priority 2: Longest text column (excluding ignored ones)
                 if not text_col and len(df.columns) > 0:
+                    max_len = 0
+                    for col in df.columns:
+                        col_name = str(col).lower()
+                        if not any(ik in col_name for ik in ignore_keywords):
+                            avg_len = df[col].astype(str).str.len().mean()
+                            if avg_len > max_len:
+                                max_len = avg_len
+                                text_col = col
+                
+                # Final Fallback: First column if nothing else found
+                if not text_col:
                     text_col = df.columns[0]
                     
-                if not text_col:
-                    return render_template('resume.html', message='Could not find a valid text column in the file.')
-                    
                 id_col = None
+                category_col = None
+                email_col = None
+                phone_col = None
+                location_col = None
+                
                 for col in df.columns:
                     col_lower = str(col).lower()
                     if col_lower in ['id', 'name', 'candidate', 'candidate name', 'applicant', 'candidate id']:
                         id_col = col
-                        break
+                    if col_lower in ['jobtitle', 'job title', 'category', 'designation', 'role', 'profile']:
+                        category_col = col
+                    if col_lower in ['email', 'e-mail', 'mail']:
+                        email_col = col
+                    if col_lower in ['phone', 'contact', 'mobile', 'number', 'phone number']:
+                        phone_col = col
+                    if col_lower in ['location', 'address', 'city', 'region']:
+                        location_col = col
                     
                 bulk_results = []
                 req_lower = job_requirements.lower()
                 
                 for index, row in df.iterrows():
+                    # Robust search: Combine ALL columns in the row into one string
+                    row_text = " ".join(row.astype(str).values).lower()
+                    
                     text = str(row[text_col])
                     if pd.isna(text) or text.strip() == "" or text.strip().lower() == "nan":
-                        continue
+                        text = row_text
                         
-                    predicted_category = predict_category(text)
+                    # Use CSV JobTitle if available, otherwise AI prediction
+                    if category_col and not pd.isna(row[category_col]):
+                        predicted_category = str(row[category_col]).upper()
+                    else:
+                        predicted_category = predict_category(text)
+                        
+                    # Extract Contact Info
+                    email = str(row[email_col]) if email_col and not pd.isna(row[email_col]) else extract_email_from_resume(text)
+                    phone = str(row[phone_col]) if phone_col and not pd.isna(row[phone_col]) else extract_contact_number_from_resume(text)
+                    location = str(row[location_col]) if location_col and not pd.isna(row[location_col]) else "Not Specified"
+                        
                     candidate_skills = extract_skills_from_resume(text)
                     cand_skills_set = set([s.lower() for s in candidate_skills])
                     
@@ -348,12 +388,12 @@ def pred():
                     # 2. Category Match (Weight 30%)
                     if job_requirements:
                         if predicted_category.lower() in req_lower or req_lower in predicted_category.lower():
-                            match_score += 30
+                            match_score += 40 # High score for title match
                     
-                    # 3. Direct Text Match (Literal Keyword Search)
-                    if job_requirements and req_lower in text.lower():
+                    # 3. Direct Text Match (Literal Keyword Search across ALL columns)
+                    if job_requirements and req_lower in row_text:
                         match_score = max(match_score, 95)
-                    elif job_requirements and any(word in text.lower() for word in req_lower.split() if len(word) > 4):
+                    elif job_requirements and any(word in row_text for word in req_lower.split() if len(word) > 4):
                         match_score = max(match_score, 40)
                     
                     match_score = int(min(match_score, 100))
@@ -366,6 +406,9 @@ def pred():
                     if not job_requirements or match_score > 0:
                         bulk_results.append({
                             "resume_snippet": display_name,
+                            "email": email,
+                            "phone": phone,
+                            "location": location,
                             "category": predicted_category,
                             "match_score": match_score
                         })
@@ -378,7 +421,8 @@ def pred():
                 bulk_results = sorted(bulk_results, key=lambda x: x['match_score'], reverse=True)
                 
                 if len(bulk_results) == 0 and job_requirements:
-                    return render_template('resume.html', message='No candidates matched your job requirements.')
+                    debug_info = f" (Searching in column: '{text_col}')"
+                    return render_template('resume.html', message='No candidates matched your job requirements.' + debug_info)
                 
                 return render_template('resume.html', bulk_results=bulk_results)
 
@@ -390,6 +434,21 @@ def pred():
                 else:
                     return render_template('resume.html',message = 'Invalid file format, Please upload a PDF or TXT file..')
 
+                job_requirements = request.form.get("job_requirements", "").strip()
+                match_score = 0
+                if job_requirements:
+                    req_skills = set([s.lower() for s in extract_skills_from_resume(job_requirements)])
+                    candidate_skills = extract_skills_from_resume(text)
+                    cand_skills_set = set([s.lower() for s in candidate_skills])
+                    req_lower = job_requirements.lower()
+                    
+                    if len(req_skills) > 0:
+                        overlap = req_skills.intersection(cand_skills_set)
+                        match_score = int((len(overlap) / len(req_skills)) * 100)
+                    
+                    if req_lower in text.lower():
+                        match_score = max(match_score, 95)
+
                 predicted_category =predict_category(text)
                 recommend_job = job_recommendation(text)
                 phone = extract_contact_number_from_resume(text)
@@ -398,7 +457,13 @@ def pred():
                 extracted_education = extract_education_from_resume(text)
                 name = extract_name_from_resume(text)
 
-                return render_template('resume.html', predicted_category= predicted_category, recommend_job=recommend_job, phone=phone,name=name,email=email,extracted_skills=extracted_skills,extracted_education=extracted_education)
+                return render_template('resume.html', 
+                                     predicted_category=predicted_category, 
+                                     recommend_job=recommend_job, 
+                                     phone=phone, name=name, email=email, 
+                                     extracted_skills=extracted_skills, 
+                                     extracted_education=extracted_education,
+                                     match_score=match_score)
         else:
             return render_template('resume.html', message="No resume file uploaded")
     except Exception as e:

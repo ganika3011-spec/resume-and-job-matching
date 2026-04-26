@@ -8,9 +8,18 @@ import io
 
 app = Flask(__name__)
 
+import gc
+
 # Global variables for models (Lazy Loaded)
 rf_classifier_categorization = pickle.load(open("models/rf_classifier_categorization.pkl",'rb'))
 tfid_vectorizer_categorization= pickle.load(open("models/tfid_vectorizer_categorization.pkl",'rb'))
+
+# Force single thread to save RAM
+if hasattr(rf_classifier_categorization, 'n_jobs'):
+    rf_classifier_categorization.n_jobs = 1
+
+# Explicitly collect garbage after loading large models
+gc.collect()
 
 # These will be loaded only when needed to save RAM
 rf_classifier_job_recommendation = None
@@ -22,6 +31,9 @@ def get_job_recommendation_model():
     if rf_classifier_job_recommendation is None:
         rf_classifier_job_recommendation = pickle.load(open("models/rf_classifier_jobrecommendation.pkl",'rb'))
         tfid_vectorizer_job_recommendation= pickle.load(open("models/tfid_vectorizer_jobrecommendation.pkl",'rb'))
+        if hasattr(rf_classifier_job_recommendation, 'n_jobs'):
+            rf_classifier_job_recommendation.n_jobs = 1
+        gc.collect()
     return rf_classifier_job_recommendation, tfid_vectorizer_job_recommendation
 
 def get_spacy_nlp():
@@ -353,6 +365,11 @@ def pred():
                             "match_score": match_score
                         })
                     
+                    # Garbage collect periodically during bulk processing
+                    if index % 5 == 0:
+                        gc.collect()
+                
+                gc.collect()
                 bulk_results = sorted(bulk_results, key=lambda x: x['match_score'], reverse=True)
                 
                 if len(bulk_results) == 0 and job_requirements:

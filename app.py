@@ -8,16 +8,30 @@ import io
 
 app = Flask(__name__)
 
-try:
-    nlp = spacy.load("en_core_web_sm")
-except:
-    nlp = spacy.blank("en")
-
+# Global variables for models (Lazy Loaded)
 rf_classifier_categorization = pickle.load(open("models/rf_classifier_categorization.pkl",'rb'))
 tfid_vectorizer_categorization= pickle.load(open("models/tfid_vectorizer_categorization.pkl",'rb'))
-rf_classifier_job_recommendation = pickle.load(open("models/rf_classifier_jobrecommendation.pkl",'rb'))
-tfid_vectorizer_job_recommendation= pickle.load(open("models/tfid_vectorizer_jobrecommendation.pkl",'rb'))
 
+# These will be loaded only when needed to save RAM
+rf_classifier_job_recommendation = None
+tfid_vectorizer_job_recommendation = None
+nlp = None
+
+def get_job_recommendation_model():
+    global rf_classifier_job_recommendation, tfid_vectorizer_job_recommendation
+    if rf_classifier_job_recommendation is None:
+        rf_classifier_job_recommendation = pickle.load(open("models/rf_classifier_jobrecommendation.pkl",'rb'))
+        tfid_vectorizer_job_recommendation= pickle.load(open("models/tfid_vectorizer_jobrecommendation.pkl",'rb'))
+    return rf_classifier_job_recommendation, tfid_vectorizer_job_recommendation
+
+def get_spacy_nlp():
+    global nlp
+    if nlp is None:
+        try:
+            nlp = spacy.load("en_core_web_sm")
+        except:
+            nlp = spacy.blank("en")
+    return nlp
 
 def pdf_to_text(file):
     doc = fitz.open(stream=file.read(), filetype="pdf")
@@ -45,8 +59,9 @@ def predict_category(resume_text):
 
 def job_recommendation(resume_text):
     resume_text = cleanResume(resume_text)
-    resume_tfidf = tfid_vectorizer_job_recommendation.transform([resume_text])
-    recommended_job = rf_classifier_job_recommendation.predict(resume_tfidf)[0]
+    rf_model, tfid_model = get_job_recommendation_model()
+    resume_tfidf = tfid_model.transform([resume_text])
+    recommended_job = rf_model.predict(resume_tfidf)[0]
     return recommended_job
 
 import re
@@ -230,7 +245,8 @@ def extract_education_from_resume(text):
 
 def extract_name_from_resume(text):
     # Use SpaCy NER to find PERSON entities
-    doc = nlp(text)
+    nlp_model = get_spacy_nlp()
+    doc = nlp_model(text)
     for ent in doc.ents:
         if ent.label_ == "PERSON":
             return ent.text

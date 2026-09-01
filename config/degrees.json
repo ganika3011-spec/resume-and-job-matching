@@ -1,0 +1,12 @@
+{
+  "degree_names": [
+    "b.tech", "btech", "b.e.", "be", "b.sc", "bsc", "bca", "b.com", "bcom", "bba", "b.a", "ba",
+    "m.tech", "mtech", "m.e.", "me", "m.sc", "msc", "mca", "m.com", "mcom", "mba", "m.a", "ma",
+    "ph.d", "phd", "bachelor", "bachelors", "master", "masters", "doctorate", "diploma"
+  ],
+  "specializations": [
+    "computer science", "information technology", "electrical engineering", "electronics",
+    "mechanical engineering", "civil engineering", "data science", "artificial intelligence",
+    "business administration", "finance", "marketing", "human resources", "accounting", "physics", "mathematics"
+  ]
+}

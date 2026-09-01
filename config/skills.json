@@ -1,0 +1,45 @@
+{
+  "programming_languages": [
+    "python", "java", "javascript", "typescript", "c++", "c#", "c", "go", "golang", "rust",
+    "ruby", "php", "swift", "kotlin", "scala", "r", "dart", "shell", "bash", "powershell",
+    "sql", "pl/sql", "html", "css", "sass", "less", "matlab", "perl", "assembly"
+  ],
+  "web_frameworks_and_libraries": [
+    "react", "react.js", "reactjs", "angular", "angularjs", "vue", "vue.js", "vuejs",
+    "node.js", "nodejs", "express", "express.js", "django", "flask", "fastapi", "spring",
+    "spring boot", "springboot", "next.js", "nextjs", "nuxt.js", "asp.net", ".net core",
+    "laravel", "ruby on rails", "rails", "bootstrap", "tailwind", "tailwindcss", "jquery",
+    "redux", "graphql", "rest api", "restful api", "microservices", "web sockets"
+  ],
+  "database_and_storage": [
+    "mysql", "postgresql", "postgres", "mongodb", "sqlite", "oracle", "sql server",
+    "mssql", "redis", "elasticsearch", "cassandra", "dynamodb", "firebase", "couchdb",
+    "neo4j", "mariadb", "snowflake", "bigquery"
+  ],
+  "cloud_devops_and_tools": [
+    "aws", "amazon web services", "azure", "gcp", "google cloud", "docker", "kubernetes",
+    "k8s", "jenkins", "gitlab ci", "github actions", "terraform", "ansible", "prometheus",
+    "grafana", "git", "github", "gitlab", "bitbucket", "linux", "unix", "nginx", "apache",
+    "jira", "confluence", "postman"
+  ],
+  "data_science_and_ai": [
+    "machine learning", "deep learning", "artificial intelligence", "data science",
+    "nlp", "natural language processing", "computer vision", "pandas", "numpy",
+    "scikit-learn", "sklearn", "tensorflow", "pytorch", "keras", "opencv", "spacy",
+    "nltk", "tableau", "power bi", "generative ai", "genai", "gen ai", "llm", "llms",
+    "langchain", "hugging face", "rag", "openai", "vector db", "qdrant", "chromadb",
+    "pinecone", "prompt engineering", "fine-tuning"
+  ],
+  "mobile_and_cross_platform": [
+    "android", "ios", "react native", "flutter", "ionic", "xamarin", "swiftui"
+  ],
+  "testing_and_qa": [
+    "unit testing", "pytest", "unittest", "junit", "selenium", "cypress", "playwright",
+    "jest", "mocha", "cucumber", "manual testing", "automation testing", "qa"
+  ],
+  "management_and_business": [
+    "project management", "agile", "scrum", "kanban", "sdlc", "business analysis",
+    "human resources", "hr", "recruitment", "talent acquisition", "sales", "marketing",
+    "seo", "financial analysis", "accounting", "customer support"
+  ]
+}

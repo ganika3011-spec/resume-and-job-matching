@@ -1,14 +1,20 @@
-from flask import Flask,request,render_template
+from flask import Flask, request, render_template, jsonify
 import pickle
 import fitz # PyMuPDF
 import spacy
 import re
 import pandas as pd
 import io
+import gc
+
+from config_loader import (
+    get_all_skills,
+    get_skills_display_map,
+    get_degree_config,
+    get_non_name_words
+)
 
 app = Flask(__name__)
-
-import gc
 
 # Global variables for models (Lazy Loaded)
 rf_classifier_categorization = pickle.load(open("models/rf_classifier_categorization.pkl",'rb'))
@@ -18,7 +24,6 @@ tfid_vectorizer_categorization= pickle.load(open("models/tfid_vectorizer_categor
 if hasattr(rf_classifier_categorization, 'n_jobs'):
     rf_classifier_categorization.n_jobs = 1
 
-# Explicitly collect garbage after loading large models
 gc.collect()
 
 # These will be loaded only when needed to save RAM
@@ -76,201 +81,246 @@ def job_recommendation(resume_text):
     recommended_job = rf_model.predict(resume_tfidf)[0]
     return recommended_job
 
-import re
-
 def extract_contact_number_from_resume(text):
-    contact_number = None
-
-    # Use regex pattern to find a potential contact number
+    if not text:
+        return None
     pattern = r"\b(?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}\b"
     match = re.search(pattern, text)
-    if match:
-        contact_number = match.group()
-
-    return contact_number
+    return match.group() if match else None
 
 def extract_email_from_resume(text):
-    email = None
-
-    # Use regex pattern to find a potential email address
+    if not text:
+        return None
     pattern = r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"
     match = re.search(pattern, text)
-    if match:
-        email = match.group()
-
-    return email
+    return match.group() if match else None
 
 def extract_skills_from_resume(text):
-    # List of predefined skills
-    skills_list = [
-        'Data Science', 'HR', 'Advocate', 'Arts', 'Web Designing', 'Mechanical Engineer', 'Sales', 'Health and fitness', 
-        'Civil Engineer', 'Java Developer', 'Business Analyst', 'SAP Developer', 'Automation Testing', 
-        'Electrical Engineering', 'Operations Manager', 'Python Developer', 'DevOps Engineer', 
-        'Network Security Engineer', 'PMO', 'Database', 'Hadoop', 'ETL Developer', 'DotNet Developer', 
-        'Blockchain', 'Testing',
-        'Full Stack Developer', 'Frontend Developer', 'Backend Developer', 'Web Developer',
-        'Python', 'Data Analysis', 'Machine Learning', 'Communication', 'Project Management', 'Deep Learning', 'SQL',
-        'Tableau',
-        'Java', 'C++', 'JavaScript', 'HTML', 'CSS', 'React', 'Angular', 'Node.js', 'MongoDB', 'Express.js', 'Git',
-        'Research', 'Statistics', 'Quantitative Analysis', 'Qualitative Analysis', 'SPSS', 'R', 'Data Visualization',
-        'Matplotlib',
-        'Seaborn', 'Plotly', 'Pandas', 'Numpy', 'Scikit-learn', 'TensorFlow', 'Keras', 'PyTorch', 'NLTK', 'Text Mining',
-        'Natural Language Processing', 'Computer Vision', 'Image Processing', 'OCR', 'Speech Recognition',
-        'Recommendation Systems',
-        'Collaborative Filtering', 'Content-Based Filtering', 'Reinforcement Learning', 'Neural Networks',
-        'Convolutional Neural Networks',
-        'Recurrent Neural Networks', 'Generative Adversarial Networks', 'XGBoost', 'Random Forest', 'Decision Trees',
-        'Support Vector Machines',
-        'Linear Regression', 'Logistic Regression', 'K-Means Clustering', 'Hierarchical Clustering', 'DBSCAN',
-        'Association Rule Learning',
-        'Apache Hadoop', 'Apache Spark', 'MapReduce', 'Hive', 'HBase', 'Apache Kafka', 'Data Warehousing', 'ETL',
-        'Big Data Analytics',
-        'Cloud Computing', 'Amazon Web Services (AWS)', 'Microsoft Azure', 'Google Cloud Platform (GCP)', 'Docker',
-        'Kubernetes', 'Linux',
-        'Shell Scripting', 'Cybersecurity', 'Network Security', 'Penetration Testing', 'Firewalls', 'Encryption',
-        'Malware Analysis',
-        'Digital Forensics', 'CI/CD', 'DevOps', 'Agile Methodology', 'Scrum', 'Kanban', 'Continuous Integration',
-        'Continuous Deployment',
-        'Software Development', 'Web Development', 'Mobile Development', 'Backend Development', 'Frontend Development',
-        'Full-Stack Development',
-        'UI/UX Design', 'Responsive Design', 'Wireframing', 'Prototyping', 'User Testing', 'Adobe Creative Suite',
-        'Photoshop', 'Illustrator',
-        'InDesign', 'Figma', 'Sketch', 'Zeplin', 'InVision', 'Product Management', 'Market Research',
-        'Customer Development', 'Lean Startup',
-        'Business Development', 'Sales', 'Marketing', 'Content Marketing', 'Social Media Marketing', 'Email Marketing',
-        'SEO', 'SEM', 'PPC',
-        'Google Analytics', 'Facebook Ads', 'LinkedIn Ads', 'Lead Generation', 'Customer Relationship Management (CRM)',
-        'Salesforce',
-        'HubSpot', 'Zendesk', 'Intercom', 'Customer Support', 'Technical Support', 'Troubleshooting',
-        'Ticketing Systems', 'ServiceNow',
-        'ITIL', 'Quality Assurance', 'Manual Testing', 'Automated Testing', 'Selenium', 'JUnit', 'Load Testing',
-        'Performance Testing',
-        'Regression Testing', 'Black Box Testing', 'White Box Testing', 'API Testing', 'Mobile Testing',
-        'Usability Testing', 'Accessibility Testing',
-        'Cross-Browser Testing', 'Agile Testing', 'User Acceptance Testing', 'Software Documentation',
-        'Technical Writing', 'Copywriting',
-        'Editing', 'Proofreading', 'Content Management Systems (CMS)', 'WordPress', 'Joomla', 'Drupal', 'Magento',
-        'Shopify', 'E-commerce',
-        'Payment Gateways', 'Inventory Management', 'Supply Chain Management', 'Logistics', 'Procurement',
-        'ERP Systems', 'SAP', 'Oracle',
-        'Microsoft Dynamics', 'Tableau', 'Power BI', 'QlikView', 'Looker', 'Data Warehousing', 'ETL',
-        'Data Engineering', 'Data Governance',
-        'Data Quality', 'Master Data Management', 'Predictive Analytics', 'Prescriptive Analytics',
-        'Descriptive Analytics', 'Business Intelligence',
-        'Dashboarding', 'Reporting', 'Data Mining', 'Web Scraping', 'API Integration', 'RESTful APIs', 'GraphQL',
-        'SOAP', 'Microservices',
-        'Serverless Architecture', 'Lambda Functions', 'Event-Driven Architecture', 'Message Queues', 'GraphQL',
-        'Socket.io', 'WebSockets',
-        'Ruby', 'Ruby on Rails', 'PHP', 'Symfony', 'Laravel', 'CakePHP', 'Zend Framework', 'ASP.NET', 'C#',
-        'VB.NET', 'ASP.NET MVC', 'Entity Framework',
-        'Spring', 'Hibernate', 'Struts', 'Kotlin', 'Swift', 'Objective-C', 'iOS Development', 'Android Development',
-        'Flutter', 'React Native', 'Ionic',
-        'Mobile UI/UX Design', 'Material Design', 'SwiftUI', 'RxJava', 'RxSwift', 'Django', 'Flask', 'FastAPI',
-        'Falcon', 'Tornado', 'WebSockets',
-        'GraphQL', 'RESTful Web Services', 'SOAP', 'Microservices Architecture', 'Serverless Computing', 'AWS Lambda',
-        'Google Cloud Functions',
-        'Azure Functions', 'Server Administration', 'System Administration', 'Network Administration',
-        'Database Administration', 'MySQL', 'PostgreSQL',
-        'SQLite', 'Microsoft SQL Server', 'Oracle Database', 'NoSQL', 'MongoDB', 'Cassandra', 'Redis', 'Elasticsearch',
-        'Firebase', 'Google Analytics',
-        'Google Tag Manager', 'Adobe Analytics', 'Marketing Automation', 'Customer Data Platforms', 'Segment',
-        'Salesforce Marketing Cloud', 'HubSpot CRM',
-        'Zapier', 'IFTTT', 'Workflow Automation', 'Robotic Process Automation (RPA)', 'UI Automation',
-        'Natural Language Generation (NLG)',
-        'Virtual Reality (VR)', 'Augmented Reality (AR)', 'Mixed Reality (MR)', 'Unity', 'Unreal Engine', '3D Modeling',
-        'Animation', 'Motion Graphics',
-        'Game Design', 'Game Development', 'Level Design', 'Unity3D', 'Unreal Engine 4', 'Blender', 'Maya',
-        'Adobe After Effects', 'Adobe Premiere Pro',
-        'Final Cut Pro', 'Video Editing', 'Audio Editing', 'Sound Design', 'Music Production', 'Digital Marketing',
-        'Content Strategy', 'Conversion Rate Optimization (CRO)',
-        'A/B Testing', 'Customer Experience (CX)', 'User Experience (UX)', 'User Interface (UI)', 'Persona Development',
-        'User Journey Mapping', 'Information Architecture (IA)',
-        'Wireframing', 'Prototyping', 'Usability Testing', 'Accessibility Compliance', 'Internationalization (I18n)',
-        'Localization (L10n)', 'Voice User Interface (VUI)',
-        'Chatbots', 'Natural Language Understanding (NLU)', 'Speech Synthesis', 'Emotion Detection',
-        'Sentiment Analysis', 'Image Recognition', 'Object Detection',
-        'Facial Recognition', 'Gesture Recognition', 'Document Recognition', 'Fraud Detection',
-        'Cyber Threat Intelligence', 'Security Information and Event Management (SIEM)',
-        'Vulnerability Assessment', 'Incident Response', 'Forensic Analysis', 'Security Operations Center (SOC)',
-        'Identity and Access Management (IAM)', 'Single Sign-On (SSO)',
-        'Multi-Factor Authentication (MFA)', 'Blockchain', 'Cryptocurrency', 'Decentralized Finance (DeFi)',
-        'Smart Contracts', 'Web3', 'Non-Fungible Tokens (NFTs)']
-
-
-    skills = []
+    if not text:
+        return []
     
-    # Sort by length descending for greedy matching
-    sorted_skills = sorted(skills_list, key=len, reverse=True)
-    pattern = r"\b(?:{})\b".format("|".join(map(re.escape, sorted_skills)))
+    extracted = set()
     
-    matches = re.finditer(pattern, text, re.IGNORECASE)
-    found_skills_lower = set(match.group().lower() for match in matches)
+    # 1. Base Dictionary Match (from config/skills.json)
+    all_skills = get_all_skills()
+    display_map = get_skills_display_map()
     
-    for skill in skills_list:
-        if skill.lower() in found_skills_lower:
-            skills.append(skill)
+    sorted_skills = sorted(list(all_skills), key=len, reverse=True)
+    if sorted_skills:
+        pattern = r"\b(?:{})\b".format("|".join(map(re.escape, sorted_skills)))
+        matches = re.finditer(pattern, text, re.IGNORECASE)
+        for match in matches:
+            sk_lower = match.group().lower()
+            extracted.add(display_map.get(sk_lower, sk_lower.title()))
 
-    return skills
+    # 2. Section-Aware & SpaCy NLP Extraction using existing get_spacy_nlp() model
+    nlp_model = get_spacy_nlp()
+    
+    # Locate Skills/Technologies section in resume text
+    section_patterns = [
+        r"(?:skills|technical skills|technologies|tools|competencies|tech stack)[\s:-]*\n?([\s\S]{1,500}?)(?=\n[A-Z\s]{4,}|\Z)",
+    ]
+    
+    for sect_pat in section_patterns:
+        match = re.search(sect_pat, text, re.IGNORECASE)
+        if match:
+            skills_block = match.group(1)
+            # Extract comma, bullet, or pipe separated terms
+            tokens = re.split(r'[,•|;\n]+', skills_block)
+            for token in tokens:
+                clean_tok = token.strip()
+                # Clean bullet markers and extra symbols
+                clean_tok = re.sub(r'^[^\w]+', '', clean_tok).strip()
+                if 2 <= len(clean_tok) <= 30 and not any(c in clean_tok for c in ['@', 'http', ':']):
+                    if clean_tok.lower() not in get_non_name_words():
+                        extracted.add(clean_tok.title() if clean_tok.islower() else clean_tok)
+
+    # 3. Dynamic Tech Syntax Recognition (e.g. Next.js, C++, AWS, CI/CD, PyTorch)
+    tech_syntax_pattern = r"\b(?:[A-Z][a-zA-Z0-9#+.]+|\b[A-Z]{2,5}\b|\b\w+\.js\b)\b"
+    tech_matches = re.finditer(tech_syntax_pattern, text)
+    non_name_words = get_non_name_words()
+    
+    # Exclude common non-skill entities (locations, degrees, headers)
+    ignore_terms = {
+        'summary', 'experience', 'education', 'skills', 'location', 'phone', 'email', 'address',
+        'mumbai', 'delhi', 'bangalore', 'pune', 'hyderabad', 'chennai', 'kolkata', 'india',
+        'maharashtra', 'bombay', 'computer', 'science', 'engineering', 'techcorp', 'company',
+        'b.tech', 'm.tech', 'btech', 'mtech', 'bca', 'mca', 'iit', 'nit', 'university', 'college',
+        'project', 'projects'
+    }
+    
+    for match in tech_matches:
+        term = match.group().strip()
+        t_lower = term.lower()
+        if len(term) >= 2 and t_lower not in non_name_words and t_lower not in ignore_terms:
+            doc = nlp_model(term)
+            if any(token.pos_ in ['PROPN', 'NOUN'] for token in doc):
+                extracted.add(term)
+
+    # Filter out candidate name words from top 3 lines (only for full resume documents)
+    lines = [l.strip() for l in text.split('\n') if l.strip()]
+    top_name_words = set()
+    if len(lines) > 5:
+        for l in lines[:3]:
+            if not any(c in l for c in ['@', 'http', ':']) and not any(c.isdigit() for c in l):
+                for w in re.findall(r'\b[A-Z][a-z]+\b', l):
+                    top_name_words.add(w.lower())
+
+    # Filter out duplicate variations & lowercases
+    final_skills = set()
+    lowered_seen = set()
+    for sk in sorted(list(extracted), key=len, reverse=True):
+        sk_low = sk.lower()
+        if sk_low not in lowered_seen and sk_low not in ignore_terms and sk_low not in top_name_words:
+            lowered_seen.add(sk_low)
+            final_skills.add(sk)
+
+    return sorted(list(final_skills))
 
 def extract_education_from_resume(text):
     education = []
+    if not text:
+        return education
 
-    # List of education keywords to match against
-    education_keywords = [
-        'Computer Science', 'Information Technology', 'Software Engineering', 'Electrical Engineering', 'Mechanical Engineering', 'Civil Engineering',
-        'Chemical Engineering', 'Biomedical Engineering', 'Aerospace Engineering', 'Nuclear Engineering', 'Industrial Engineering', 'Systems Engineering',
-        'Environmental Engineering', 'Petroleum Engineering', 'Geological Engineering', 'Marine Engineering', 'Robotics Engineering', 'Biotechnology',
-        'Biochemistry', 'Microbiology', 'Genetics', 'Molecular Biology', 'Bioinformatics', 'Neuroscience', 'Biophysics', 'Biostatistics', 'Pharmacology',
-        'Physiology', 'Anatomy', 'Pathology', 'Immunology', 'Epidemiology', 'Public Health', 'Health Administration', 'Nursing', 'Medicine', 'Dentistry',
-        'Pharmacy', 'Veterinary Medicine', 'Medical Technology', 'Radiography', 'Physical Therapy', 'Occupational Therapy', 'Speech Therapy', 'Nutrition',
-        'Sports Science', 'Kinesiology', 'Exercise Physiology', 'Sports Medicine', 'Rehabilitation Science', 'Psychology', 'Counseling', 'Social Work',
-        'Sociology', 'Anthropology', 'Criminal Justice', 'Political Science', 'International Relations', 'Economics', 'Finance', 'Accounting', 'Business Administration',
-        'Management', 'Marketing', 'Entrepreneurship', 'Hospitality Management', 'Tourism Management', 'Supply Chain Management', 'Logistics Management',
-        'Operations Management', 'Human Resource Management', 'Organizational Behavior', 'Project Management', 'Quality Management', 'Risk Management',
-        'Strategic Management', 'Public Administration', 'Urban Planning', 'Architecture', 'Interior Design', 'Landscape Architecture', 'Fine Arts',
-        'Visual Arts', 'Graphic Design', 'Fashion Design', 'Industrial Design', 'Product Design', 'Animation', 'Film Studies', 'Media Studies',
-        'Communication Studies', 'Journalism', 'Broadcasting', 'Creative Writing', 'English Literature', 'Linguistics', 'Translation Studies',
-        'Foreign Languages', 'Modern Languages', 'Classical Studies', 'History', 'Archaeology', 'Philosophy', 'Theology', 'Religious Studies',
-        'Ethics', 'Education', 'Early Childhood Education', 'Elementary Education', 'Secondary Education', 'Special Education', 'Higher Education',
-        'Adult Education', 'Distance Education', 'Online Education', 'Instructional Design', 'Curriculum Development',
-        'Library Science', 'Information Science', 'Computer Engineering', 'Software Development', 'Cybersecurity', 'Information Security',
-        'Network Engineering', 'Data Science', 'Data Analytics', 'Business Analytics', 'Operations Research', 'Decision Sciences',
-        'Human-Computer Interaction', 'User Experience Design', 'User Interface Design', 'Digital Marketing', 'Content Strategy',
-        'Brand Management', 'Public Relations', 'Corporate Communications', 'Media Production', 'Digital Media', 'Web Development',
-        'Mobile App Development', 'Game Development', 'Virtual Reality', 'Augmented Reality', 'Blockchain Technology', 'Cryptocurrency',
-        'Digital Forensics', 'Forensic Science', 'Criminalistics', 'Crime Scene Investigation', 'Emergency Management', 'Fire Science',
-        'Environmental Science', 'Climate Science', 'Meteorology', 'Geography', 'Geomatics', 'Remote Sensing', 'Geoinformatics',
-        'Cartography', 'GIS (Geographic Information Systems)', 'Environmental Management', 'Sustainability Studies', 'Renewable Energy',
-        'Green Technology', 'Ecology', 'Conservation Biology', 'Wildlife Biology', 'Zoology']
+    deg_config = get_degree_config()
+    degrees_list = deg_config.get('degree_names', [])
+    specializations = deg_config.get('specializations', [])
 
-    # Sort by length descending
-    sorted_edu = sorted(education_keywords, key=len, reverse=True)
-    pattern = r"\b(?:{})\b".format("|".join(map(re.escape, sorted_edu)))
-    
-    matches = re.finditer(pattern, text, re.IGNORECASE)
-    found_edu_lower = set(match.group().lower() for match in matches)
-    
-    for edu in education_keywords:
-        if edu.lower() in found_edu_lower:
-            education.append(edu)
+    found_items = []
+    for deg in degrees_list:
+        pattern = r"\b" + re.escape(deg) + r"\b"
+        if re.search(pattern, text, re.IGNORECASE):
+            found_items.append(deg)
+
+    for spec in specializations:
+        pattern = r"\b" + re.escape(spec) + r"\b"
+        if re.search(pattern, text, re.IGNORECASE):
+            found_items.append(spec.title())
+
+    seen = set()
+    for item in found_items:
+        if item.lower() not in seen:
+            seen.add(item.lower())
+            education.append(item)
 
     return education
 
-def extract_name_from_resume(text):
-    # Use SpaCy NER to find PERSON entities
+def extract_name_from_resume(text, email=None):
+    if not text:
+        return None
+        
+    non_name_words = get_non_name_words()
+    lines = [line.strip() for line in text.split('\n') if line.strip()]
+    top_lines = lines[:12]
+    
+    # Check top 3 lines for clean candidate name
+    for line in top_lines[:3]:
+        if '@' in line or 'http' in line or 'www' in line or any(c.isdigit() for c in line):
+            continue
+        clean_line = re.sub(r'[^a-zA-Z\s\.-]', '', line).strip()
+        words = clean_line.split()
+        if 1 <= len(words) <= 4:
+            lower_words = [w.lower() for w in words]
+            if not any(w in non_name_words for w in lower_words):
+                if all(w[0].isupper() for w in words if len(w) > 1):
+                    return clean_line
+
+    if email:
+        email_local = email.split('@')[0]
+        parts = re.split(r'[._\-\d]+', email_local)
+        parts = [p.capitalize() for p in parts if len(p) > 1 and p.lower() not in non_name_words]
+        if 1 <= len(parts) <= 3:
+            return " ".join(parts)
+            
     nlp_model = get_spacy_nlp()
-    doc = nlp_model(text)
+    top_text = "\n".join(top_lines)
+    doc = nlp_model(top_text)
+    
     for ent in doc.ents:
         if ent.label_ == "PERSON":
-            return ent.text
+            ent_text = ent.text.strip()
+            ent_text = re.sub(r'[^\w\s\.-]', '', ent_text)
+            words = ent_text.split()
+            if 1 <= len(words) <= 4:
+                lower_words = [w.lower() for w in words]
+                if not any(w in non_name_words for w in lower_words) and not any(c.isdigit() for c in ent_text):
+                    if all(w[0].isupper() for w in words if w):
+                        return ent_text
 
-    # Fallback to simple regex if SpaCy fails to find a name
-    pattern = r"(\b[A-Z][a-z]+\b)\s(\b[A-Z][a-z]+\b)"
-    match = re.search(pattern, text)
+    return None
+
+def extract_experience_from_resume(text):
+    if not text:
+        return "Not Specified"
+    
+    exp_pattern = r"\b(\d+(?:\.\d+)?)\+?\s*(?:years?|yrs?)\s*(?:of)?\s*(?:work\s+)?(?:experience|exp)?\b"
+    match = re.search(exp_pattern, text, re.IGNORECASE)
+    if match:
+        return f"{match.group(1)}+ Years"
+        
+    exp_section = re.search(r"experience[\s\S]{0,300}", text, re.IGNORECASE)
+    if exp_section:
+        match = re.search(r"\b(\d+(?:\.\d+)?)\+?\s*(?:years?|yrs?)\b", exp_section.group(), re.IGNORECASE)
+        if match:
+            return f"{match.group(1)}+ Years"
+
+    return "Not Specified"
+
+def parse_experience_years(exp_str):
+    if not exp_str:
+        return 0.0
+    match = re.search(r"(\d+(?:\.\d+)?)", str(exp_str))
+    if match:
+        try:
+            return float(match.group(1))
+        except:
+            return 0.0
+    return 0.0
+
+def extract_location_from_resume(text):
+    if not text:
+        return "Not Specified"
+
+    non_name_words = get_non_name_words()
+    lines = [line.strip() for line in text.split('\n') if line.strip()][:10]
+    top_text = "\n".join(lines)
+    
+    nlp_model = get_spacy_nlp()
+    doc = nlp_model(top_text)
+    for ent in doc.ents:
+        if ent.label_ in ["GPE", "LOC"]:
+            loc = ent.text.strip()
+            if loc.lower() not in non_name_words and len(loc) > 2:
+                return loc
+
+    pattern = r"\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?),\s*([A-Z][a-z]+|[A-Z]{2})\b"
+    match = re.search(pattern, top_text)
     if match:
         return match.group()
 
-    return None
+    return "Not Specified"
+
+def extract_links_from_resume(text):
+    links = []
+    if not text:
+        return links
+
+    linkedin = re.search(r"(?:https?://)?(?:www\.)?linkedin\.com/in/[\w\-]+", text, re.IGNORECASE)
+    if linkedin:
+        url = linkedin.group()
+        if not url.startswith('http'):
+            url = 'https://' + url
+        links.append({'label': 'LinkedIn', 'url': url})
+
+    github = re.search(r"(?:https?://)?(?:www\.)?github\.com/[\w\-]+", text, re.IGNORECASE)
+    if github:
+        url = github.group()
+        if not url.startswith('http'):
+            url = 'https://' + url
+        links.append({'label': 'GitHub', 'url': url})
+
+    return links
+
 
 
 @app.route("/")
@@ -287,6 +337,7 @@ def pred():
             
             if mode == "bulk":
                 job_requirements = request.form.get("job_requirements", "").strip()
+                min_experience = float(request.form.get("min_experience", 0) or 0)
                 req_skills = set([s.lower() for s in extract_skills_from_resume(job_requirements)])
                 
                 if filename.endswith('.csv'):
@@ -306,13 +357,12 @@ def pred():
                 
                 # Improved text column detection with exclusions
                 text_col = None
-                ignore_keywords = ['email', 'id', 'phone', 'mobile', 'name', 'address', 'date', 'url', 'link']
+                ignore_keywords = ['email', 'id', 'phone', 'mobile', 'name', 'address', 'date', 'url', 'link', 'category', 'designation', 'jobtitle', 'job title', 'role', 'profile']
                 
                 # Priority 1: Direct matches for resume/text
                 for col in df.columns:
                     col_name = str(col).lower()
-                    if any(k in col_name for k in ['resume', 'text', 'description', 'content', 'cv', 'profile']):
-                        # Ensure it's not an exclusionary name (like "Candidate_Email_Description")
+                    if any(k in col_name for k in ['resume', 'text', 'description', 'content', 'cv', 'resume_str', 'resume_text']):
                         if not any(ik in col_name for ik in ignore_keywords):
                             text_col = col
                             break
@@ -342,7 +392,7 @@ def pred():
                     col_lower = str(col).lower()
                     if col_lower in ['id', 'name', 'candidate', 'candidate name', 'applicant', 'candidate id']:
                         id_col = col
-                    if col_lower in ['jobtitle', 'job title', 'category', 'designation', 'role', 'profile']:
+                    if col_lower in ['jobtitle', 'job title', 'category', 'designation', 'role']:
                         category_col = col
                     if col_lower in ['email', 'e-mail', 'mail']:
                         email_col = col
@@ -362,46 +412,58 @@ def pred():
                     if pd.isna(text) or text.strip() == "" or text.strip().lower() == "nan":
                         text = row_text
                         
-                    # Use CSV JobTitle if available, otherwise AI prediction
-                    if category_col and not pd.isna(row[category_col]):
-                        predicted_category = str(row[category_col]).upper()
-                    else:
-                        predicted_category = predict_category(text)
-                        
-                    # Extract Contact Info
+                    # Extract Contact Info & Candidate Name
                     email = str(row[email_col]) if email_col and not pd.isna(row[email_col]) else extract_email_from_resume(text)
                     phone = str(row[phone_col]) if phone_col and not pd.isna(row[phone_col]) else extract_contact_number_from_resume(text)
-                    location = str(row[location_col]) if location_col and not pd.isna(row[location_col]) else "Not Specified"
+                    location = str(row[location_col]) if location_col and not pd.isna(row[location_col]) else extract_location_from_resume(text)
+                    experience = extract_experience_from_resume(text)
+
+                    # Extract Candidate Name (falling back to CSV ID or Candidate #X)
+                    extracted_name = extract_name_from_resume(text, email=email)
+                    if id_col and not pd.isna(row[id_col]):
+                        display_name = str(row[id_col])
+                    elif extracted_name:
+                        display_name = extracted_name
+                    else:
+                        display_name = f"Candidate #{index + 1}"
+
+                    # AI Model Prediction based on actual text
+                    predicted_category = predict_category(text)
+                    if (not predicted_category or predicted_category == "UNKNOWN") and category_col and not pd.isna(row[category_col]):
+                        predicted_category = str(row[category_col]).upper()
                         
                     candidate_skills = extract_skills_from_resume(text)
                     cand_skills_set = set([s.lower() for s in candidate_skills])
                     
+                    # Calculate Matched Skills for Leaderboard Display (Exact Skill Match)
+                    matched_skills = []
+                    if len(req_skills) > 0:
+                        matched_skills = [s for s in candidate_skills if s.lower() in req_skills]
+                    else:
+                        matched_skills = candidate_skills[:4]
+
                     # Calculate Match Score
                     match_score = 0
                     
-                    # 1. Skill Match (Weight 70%)
                     if len(req_skills) > 0:
                         overlap = req_skills.intersection(cand_skills_set)
-                        skill_score = (len(overlap) / len(req_skills)) * 70
-                        match_score += skill_score
+                        if len(overlap) > 0:
+                            skill_score = int((len(overlap) / len(req_skills)) * 100)
+                            match_score = skill_score
+                        else:
+                            # 0 matching skills = 0% match score
+                            match_score = 0
                     
-                    # 2. Category Match (Weight 30%)
-                    if job_requirements:
-                        if predicted_category.lower() in req_lower or req_lower in predicted_category.lower():
-                            match_score += 40 # High score for title match
-                    
-                    # 3. Direct Text Match (Literal Keyword Search across ALL columns)
-                    if job_requirements and req_lower in row_text:
+                    # Direct Word-Boundary Text Search across row text
+                    if job_requirements and re.search(r'\b' + re.escape(req_lower) + r'\b', row_text):
                         match_score = max(match_score, 95)
-                    elif job_requirements and any(word in row_text for word in req_lower.split() if len(word) > 4):
-                        match_score = max(match_score, 40)
                     
                     match_score = int(min(match_score, 100))
                     
-                    if id_col and not pd.isna(row[id_col]):
-                        display_name = str(row[id_col])
-                    else:
-                        display_name = f"Candidate #{index + 1}"
+                    # Apply Minimum Experience Filter
+                    cand_exp_years = parse_experience_years(experience)
+                    if min_experience > 0 and cand_exp_years < min_experience:
+                        match_score = 0
                     
                     if not job_requirements or match_score > 0:
                         bulk_results.append({
@@ -409,6 +471,8 @@ def pred():
                             "email": email,
                             "phone": phone,
                             "location": location,
+                            "experience": experience,
+                            "matched_skills": matched_skills,
                             "category": predicted_category,
                             "match_score": match_score
                         })
@@ -449,13 +513,16 @@ def pred():
                     if req_lower in text.lower():
                         match_score = max(match_score, 95)
 
-                predicted_category =predict_category(text)
+                predicted_category = predict_category(text)
                 recommend_job = job_recommendation(text)
                 phone = extract_contact_number_from_resume(text)
                 email = extract_email_from_resume(text)
                 extracted_skills = extract_skills_from_resume(text)
                 extracted_education = extract_education_from_resume(text)
-                name = extract_name_from_resume(text)
+                name = extract_name_from_resume(text, email=email)
+                experience = extract_experience_from_resume(text)
+                location = extract_location_from_resume(text)
+                links = extract_links_from_resume(text)
 
                 return render_template('resume.html', 
                                      predicted_category=predicted_category, 
@@ -463,6 +530,9 @@ def pred():
                                      phone=phone, name=name, email=email, 
                                      extracted_skills=extracted_skills, 
                                      extracted_education=extracted_education,
+                                     experience=experience,
+                                     location=location,
+                                     links=links,
                                      match_score=match_score)
         else:
             return render_template('resume.html', message="No resume file uploaded")
@@ -471,6 +541,116 @@ def pred():
         error_msg = f"Error: {str(e)}\n{traceback.format_exc()}"
         print(error_msg)
         return render_template('resume.html', message=f"Internal Error: {str(e)}. Check logs for details.")
+
+# --- HRMS REST API Endpoints ---
+@app.route('/api/parse-resume', methods=['POST'])
+def api_parse_resume():
+    try:
+        if 'resume' not in request.files:
+            return jsonify({'status': 'error', 'message': 'No resume file provided'}), 400
+            
+        file = request.files['resume']
+        filename = file.filename.lower()
+        
+        if filename.endswith('.pdf'):
+            text = pdf_to_text(file)
+        elif filename.endswith('.txt'):
+            text = file.read().decode('utf-8')
+        else:
+            return jsonify({'status': 'error', 'message': 'Unsupported file format'}), 400
+
+        email = extract_email_from_resume(text)
+        data = {
+            'name': extract_name_from_resume(text, email=email),
+            'email': email,
+            'phone': extract_contact_number_from_resume(text),
+            'location': extract_location_from_resume(text),
+            'experience': extract_experience_from_resume(text),
+            'skills': extract_skills_from_resume(text),
+            'education': extract_education_from_resume(text),
+            'links': extract_links_from_resume(text),
+            'predicted_category': predict_category(text),
+            'recommended_job': job_recommendation(text)
+        }
+        
+        return jsonify({'status': 'success', 'data': data})
+    except Exception as e:
+        return jsonify({'status': 'error', 'message': str(e)}), 500
+
+@app.route('/api/match-resumes', methods=['POST'])
+def api_match_resumes():
+    try:
+        if 'resume' not in request.files:
+            return jsonify({'status': 'error', 'message': 'No bulk file provided'}), 400
+            
+        file = request.files['resume']
+        job_requirements = request.form.get("job_requirements", "").strip()
+        min_experience = float(request.form.get("min_experience", 0) or 0)
+        filename = file.filename.lower()
+
+        if filename.endswith('.csv'):
+            df = pd.read_csv(file)
+        elif filename.endswith(('.xls', '.xlsx')):
+            df = pd.read_excel(file)
+        else:
+            return jsonify({'status': 'error', 'message': 'Please upload CSV or Excel file'}), 400
+
+        text_col = None
+        for col in df.columns:
+            if any(term in str(col).lower() for term in ['resume', 'text', 'cv', 'description']):
+                text_col = col
+                break
+        if not text_col:
+            text_col = df.columns[0]
+
+        results = []
+        for index, row in df.iterrows():
+            text = str(row[text_col])
+            if len(text.strip()) > 5:
+                # Check for explicit metadata columns
+                name_col = next((c for c in df.columns if 'name' in str(c).lower()), None)
+                email_col = next((c for c in df.columns if 'email' in str(c).lower()), None)
+                phone_col = next((c for c in df.columns if 'phone' in str(c).lower() or 'contact' in str(c).lower()), None)
+
+                email = str(row[email_col]).strip() if email_col and pd.notna(row[email_col]) else extract_email_from_resume(text)
+                name = str(row[name_col]).strip() if name_col and pd.notna(row[name_col]) else extract_name_from_resume(text, email=email)
+                phone = str(row[phone_col]).strip() if phone_col and pd.notna(row[phone_col]) else extract_contact_number_from_resume(text)
+                exp_str = extract_experience_from_resume(text)
+
+                cand_skills = extract_skills_from_resume(text)
+                match_score = 0
+                
+                if job_requirements:
+                    req_skills = set([s.lower() for s in extract_skills_from_resume(job_requirements)])
+                    cand_skills_set = set([s.lower() for s in cand_skills])
+                    if len(req_skills) > 0:
+                        overlap = req_skills.intersection(cand_skills_set)
+                        if len(overlap) > 0:
+                            match_score = int((len(overlap) / len(req_skills)) * 100)
+                        else:
+                            match_score = 0
+
+                # Minimum Experience Check
+                cand_exp_years = parse_experience_years(exp_str)
+                if min_experience > 0 and cand_exp_years < min_experience:
+                    match_score = 0
+
+                results.append({
+                    'rank': index + 1,
+                    'name': name,
+                    'email': email,
+                    'phone': phone,
+                    'location': extract_location_from_resume(text),
+                    'experience': extract_experience_from_resume(text),
+                    'matched_skills': cand_skills,
+                    'predicted_category': predict_category(text),
+                    'match_score': match_score
+                })
+
+        results = sorted(results, key=lambda x: x['match_score'], reverse=True)
+        return jsonify({'status': 'success', 'data': results})
+    except Exception as e:
+        return jsonify({'status': 'error', 'message': str(e)}), 500
 
 if __name__=="__main__":
     app.run(debug=True)

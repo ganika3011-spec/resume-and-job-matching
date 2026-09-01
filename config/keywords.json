@@ -1,0 +1,14 @@
+{
+  "non_name_words": [
+    "resume", "curriculum", "vitae", "cv", "profile", "summary", "experience", "education",
+    "skills", "projects", "certifications", "languages", "contact", "email", "phone", "address",
+    "developer", "engineer", "designer", "manager", "analyst", "consultant", "intern", "lead",
+    "senior", "junior", "full", "stack", "frontend", "backend", "software", "data", "python",
+    "java", "django", "react", "node", "aws", "sql", "git", "linux", "c++", "c#", "php", "html", "css"
+  ],
+  "section_headers": [
+    "work experience", "professional experience", "employment history", "work history",
+    "education", "academic qualification", "skills", "technical skills", "projects",
+    "key projects", "summary", "profile summary", "certifications", "contact information"
+  ]
+}

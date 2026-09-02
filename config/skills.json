@@ -20,7 +20,7 @@
     "aws", "amazon web services", "azure", "gcp", "google cloud", "docker", "kubernetes",
     "k8s", "jenkins", "gitlab ci", "github actions", "terraform", "ansible", "prometheus",
     "grafana", "git", "github", "gitlab", "bitbucket", "linux", "unix", "nginx", "apache",
-    "jira", "confluence", "postman"
+    "jira", "confluence", "postman", "ci/cd", "ci", "cd"
   ],
   "data_science_and_ai": [
     "machine learning", "deep learning", "artificial intelligence", "data science",
@@ -36,6 +36,10 @@
   "testing_and_qa": [
     "unit testing", "pytest", "unittest", "junit", "selenium", "cypress", "playwright",
     "jest", "mocha", "cucumber", "manual testing", "automation testing", "qa"
+  ],
+  "core_concepts_and_architecture": [
+    "oop", "object oriented programming", "jwt", "json web tokens", "rest", "rest api",
+    "restful", "api", "apis", "cloud", "authentication", "authorization", "databases"
   ],
   "management_and_business": [
     "project management", "agile", "scrum", "kanban", "sdlc", "business analysis",

@@ -10,5 +10,17 @@
     "work experience", "professional experience", "employment history", "work history",
     "education", "academic qualification", "skills", "technical skills", "projects",
     "key projects", "summary", "profile summary", "certifications", "contact information"
+  ],
+  "non_skill_words": [
+    "wrote", "technical", "professional", "information", "solutions", "technologies", "technology",
+    "system", "systems", "tool", "tools", "foundation", "foundations", "concept", "concepts",
+    "framework", "frameworks", "development", "management", "period", "doc", "abc", "etc", "eg",
+    "ie", "key", "role", "roles", "responsibility", "responsibilities", "summary", "experience",
+    "projects", "project", "education", "contact", "profile", "details", "linkedin", "github",
+    "institute", "university", "college", "school", "company", "firm", "noida", "ncr", "delhi",
+    "mumbai", "bangalore", "bengaluru", "pune", "hyderabad", "chennai", "kolkata", "india",
+    "remote", "onsite", "hybrid", "jan", "january", "feb", "february", "mar", "march", "apr", "april",
+    "may", "jun", "june", "jul", "july", "aug", "august", "sep", "september", "oct", "october",
+    "nov", "november", "dec", "december", "present", "year", "years", "month", "months", "duration"
   ]
 }

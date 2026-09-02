@@ -1,0 +1,48 @@
+{
+  "title_rules": [
+    ["\\bgenerative ai engineer\\b|\\bgenai engineer\\b|\\bgen ai engineer\\b|\\bllm engineer\\b|\\brag engineer\\b", "Generative AI Engineer"],
+    ["\\bai/ml engineer\\b|\\bml/ai engineer\\b|\\bml engineer\\b|\\bai engineer\\b|\\bmachine learning engineer\\b|\\bapplied ai engineer\\b", "AI/ML Engineer"],
+    ["\\bdata engineer\\b|\\bbig data engineer\\b|\\bdata architecture\\b", "Data Engineer"],
+    ["\\bdata scientist\\b|\\bdata science\\b|\\bapplied ai scientist\\b", "Data Scientist"],
+    ["\\bcybersecurity engineer\\b|\\bcyber security\\b|\\bsecurity engineer\\b|\\binformation security\\b", "Cybersecurity Engineer"],
+    ["\\bdata analyst\\b|\\bbusiness intelligence\\b|\\bbi developer\\b", "Data Analyst"],
+    ["\\bdevops engineer\\b|\\bcloud engineer\\b|\\bsite reliability engineer\\b|\\bsre\\b|\\bcloud/devops engineer\\b", "Cloud/DevOps Engineer"],
+    ["\\bfrontend developer\\b|\\bfrontend engineer\\b|\\breact developer\\b|\\bweb developer\\b", "Frontend Developer"],
+    ["\\bbackend developer\\b|\\bbackend engineer\\b|\\bpython developer\\b|\\bjava developer\\b|\\bnode developer\\b", "Backend Developer"],
+    ["\\bfull stack developer\\b|\\bfull stack engineer\\b|\\bfullstack\\b", "Full Stack Developer"],
+    ["\\bmobile developer\\b|\\bandroid developer\\b|\\bios developer\\b|\\bflutter developer\\b", "Mobile Developer"],
+    ["\\bdatabase administrator\\b|\\bdba\\b|\\bdatabase engineer\\b", "Database Administrator"],
+    ["\\bui/ux designer\\b|\\bux/ui designer\\b|\\bui designer\\b|\\bux designer\\b|\\bproduct designer\\b", "UX/UI Designer"],
+    ["\\bsoftware engineer\\b|\\bsoftware developer\\b", "Software Engineer"],
+    ["\\bhr manager\\b|\\bhuman resources\\b|\\brecruiter\\b", "HR / Recruiter"]
+  ],
+  "target_roles": [
+    ["\\bgenerative ai engineer\\b|\\bgenai engineer\\b|\\bgen ai engineer\\b|\\bgenerative ai\\b", "Generative AI Engineer"],
+    ["\\bllm engineer\\b|\\brag engineer\\b", "LLM Engineer"],
+    ["\\bai/ml engineer\\b|\\bml/ai engineer\\b|\\bml engineer\\b|\\bai engineer\\b|\\bmachine learning engineer\\b|\\bapplied ai engineer\\b", "AI/ML Engineer"],
+    ["\\bdata engineer\\b|\\bbig data engineer\\b", "Data Engineer"],
+    ["\\bdata scientist\\b|\\bdata science\\b", "Data Scientist"],
+    ["\\bcybersecurity engineer\\b|\\bcyber security\\b|\\bsecurity engineer\\b", "Cybersecurity Engineer"],
+    ["\\bdata analyst\\b|\\bbusiness intelligence\\b|\\bbi developer\\b", "Data Analyst"],
+    ["\\bdevops engineer\\b|\\bcloud engineer\\b|\\bsite reliability engineer\\b|\\bsre\\b|\\bcloud/devops engineer\\b", "Cloud/DevOps Engineer"],
+    ["\\bfrontend developer\\b|\\bfrontend engineer\\b|\\breact developer\\b|\\bweb developer\\b", "Frontend Developer"],
+    ["\\bbackend developer\\b|\\bbackend engineer\\b|\\bpython developer\\b|\\bjava developer\\b", "Backend Developer"],
+    ["\\bfull stack developer\\b|\\bfull stack engineer\\b|\\bfullstack\\b", "Full Stack Developer"],
+    ["\\bmobile developer\\b|\\bandroid developer\\b|\\bios developer\\b|\\bflutter developer\\b", "Mobile Developer"],
+    ["\\bdatabase administrator\\b|\\bdba\\b|\\bdatabase engineer\\b", "Database Administrator"],
+    ["\\bui/ux designer\\b|\\bux/ui designer\\b|\\bui designer\\b|\\bux designer\\b", "UX/UI Designer"],
+    ["\\bsoftware engineer\\b|\\bsoftware developer\\b", "Software Engineer"]
+  ],
+  "role_families": [
+    ["generative ai engineer", "llm engineer", "genai engineer", "gen ai engineer", "rag engineer"],
+    ["ai/ml engineer", "ml engineer", "ai engineer", "machine learning engineer", "applied ai engineer"]
+  ],
+  "skill_clusters": {
+    "Generative AI Engineer": ["generative ai", "genai", "llm", "rag", "langchain", "llama", "faiss", "docgen", "gpt-4", "prompt engineering"],
+    "Data Engineer": ["snowflake", "databricks", "spark", "hadoop", "kafka", "etl", "data warehouse"],
+    "Data Scientist": ["numpy", "pandas", "scikit-learn", "pytorch", "tensorflow", "keras", "machine learning", "deep learning", "nlp", "nltk", "scipy", "statsmodels"],
+    "UX/UI Designer": ["figma", "adobe xd", "wireframing", "user research", "ui/ux", "ux/ui", "prototyping", "sketch"],
+    "Database Administrator": ["mysql", "postgresql", "oracle", "database administration", "dba", "replication", "backup", "tsql", "plsql"],
+    "Cloud/DevOps Engineer": ["docker", "kubernetes", "jenkins", "ci/cd", "terraform", "ansible", "aws", "azure"]
+  }
+}

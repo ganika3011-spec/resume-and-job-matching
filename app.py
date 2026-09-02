@@ -11,7 +11,9 @@ from config_loader import (
     get_all_skills,
     get_skills_display_map,
     get_degree_config,
-    get_non_name_words
+    get_non_name_words,
+    get_non_skill_words,
+    get_role_config
 )
 
 app = Flask(__name__)
@@ -68,6 +70,14 @@ def cleanResume(txt):
     cleanText = re.sub(r"\s+", ' ',cleanText)
     return cleanText
 
+def get_match_status(match_score):
+    if match_score >= 70:
+        return "Matched"
+    elif match_score >= 40:
+        return "Partial Match"
+    else:
+        return "Not Matched"
+
 def predict_category(resume_text):
     resume_text = cleanResume(resume_text)
     resume_tfidf = tfid_vectorizer_categorization.transform([resume_text])
@@ -80,6 +90,76 @@ def job_recommendation(resume_text):
     resume_tfidf = tfid_model.transform([resume_text])
     recommended_job = rf_model.predict(resume_tfidf)[0]
     return recommended_job
+
+def extract_smart_job_profile(text):
+    if not text:
+        return "Software Engineer"
+    text_low = text.lower()
+    role_cfg = get_role_config()
+    
+    # 1. Check explicit title declarations in top section of resume
+    lines = [line.strip() for line in text.split('\n') if line.strip()][:15]
+    top_block = " ".join(lines).lower()
+    
+    for pattern, title in role_cfg.get('title_rules', []):
+        if re.search(pattern, top_block):
+            return title
+            
+    # 2. Check technical skill signature clusters if top section lacks explicit title
+    words = set(re.findall(r'\b[a-z0-9#-.]+\b', text_low))
+    skill_clusters = role_cfg.get('skill_clusters', {})
+    
+    for title, cluster_skills in skill_clusters.items():
+        cluster_set = set([s.lower() for s in cluster_skills])
+        if len(cluster_set.intersection(words)) >= 1:
+            if title in ["Generative AI Engineer", "Data Engineer"] or len(cluster_set.intersection(words)) >= 2:
+                return title
+
+    for pattern, title in role_cfg.get('title_rules', []):
+        if re.search(pattern, text_low):
+            return title
+            
+    # 3. Fallback to ML model
+    raw_rec = job_recommendation(text)
+    if raw_rec and raw_rec.lower() not in ['retirement planner', 'unknown']:
+        return raw_rec
+    return "Software Engineer"
+
+def detect_target_role_from_requirements(req_text):
+    if not req_text:
+        return None
+    req_low = req_text.lower()
+    role_cfg = get_role_config()
+    
+    for pattern, role in role_cfg.get('target_roles', []):
+        if re.search(pattern, req_low):
+            return role
+    return None
+
+def calculate_role_similarity(cand_profile, target_role):
+    if not cand_profile or not target_role:
+        return 100
+    cp = cand_profile.lower().strip()
+    tr = target_role.lower().strip()
+    
+    if cp == tr:
+        return 100
+        
+    role_cfg = get_role_config()
+    role_families = role_cfg.get('role_families', [])
+    
+    for family in role_families:
+        family_set = set([r.lower() for r in family])
+        if cp in family_set and tr in family_set:
+            return 85
+            
+    genai_family = {'generative ai engineer', 'llm engineer', 'genai engineer', 'gen ai engineer', 'rag engineer'}
+    aiml_family = {'ai/ml engineer', 'ml engineer', 'ai engineer', 'machine learning engineer', 'applied ai engineer'}
+    
+    if (cp in genai_family and tr in aiml_family) or (cp in aiml_family and tr in genai_family):
+        return 60
+        
+    return 15
 
 def extract_contact_number_from_resume(text):
     if not text:
@@ -100,23 +180,59 @@ def extract_skills_from_resume(text):
         return []
     
     extracted = set()
+    nlp_model = get_spacy_nlp()
     
-    # 1. Base Dictionary Match (from config/skills.json)
     all_skills = get_all_skills()
     display_map = get_skills_display_map()
+    non_skill_words = get_non_skill_words()
+    non_name_words = get_non_name_words()
     
+    # Exclude common non-skill entities (locations, degrees, headers, filler words)
+    ignore_terms = {
+        'summary', 'experience', 'education', 'skills', 'location', 'phone', 'email', 'address',
+        'mumbai', 'delhi', 'bangalore', 'pune', 'hyderabad', 'chennai', 'kolkata', 'india',
+        'maharashtra', 'bombay', 'computer', 'science', 'engineering', 'techcorp', 'company',
+        'b.tech', 'm.tech', 'btech', 'mtech', 'bca', 'mca', 'iit', 'nit', 'university', 'college',
+        'project', 'projects', 'aarav', 'sharma', 'noida', 'ncr', 'technical', 'professional',
+        'solutions', 'technologies', 'technology', 'system', 'tools', 'wrote', 'period', 'jan',
+        'jul', 'doc', 'concepts', 'foundations', 'framework', 'frameworks', 'development',
+        'information', 'institute', 'management', 'remote', 'personal', 'profile', 'history'
+    }
+    ignore_terms.update(non_skill_words)
+    ignore_terms.update(non_name_words)
+    
+    # 0. SpaCy entity extraction to block candidate names, locations, dates
+    doc_full = nlp_model(text[:4000]) if len(text) > 4000 else nlp_model(text)
+    for ent in doc_full.ents:
+        if ent.label_ in ['PERSON', 'GPE', 'LOC', 'DATE', 'ORG']:
+            ent_text_low = ent.text.lower().strip()
+            # If the entity is not an explicit skill (e.g. "AWS" or "Python"), block its word tokens
+            if ent_text_low not in all_skills:
+                for w in re.findall(r'\b[A-Za-z0-9]+\b', ent_text_low):
+                    if w not in all_skills:
+                        ignore_terms.add(w)
+
+    # Block candidate name words from top 5 lines
+    lines = [l.strip() for l in text.split('\n') if l.strip()]
+    if len(lines) > 3:
+        for l in lines[:5]:
+            if not any(c in l for c in ['@', 'http', ':']) and not any(c.isdigit() for c in l):
+                for w in re.findall(r'\b[A-Za-z]+\b', l):
+                    w_low = w.lower()
+                    if w_low not in all_skills:
+                        ignore_terms.add(w_low)
+
+    # 1. Base Dictionary Match (from config/skills.json)
     sorted_skills = sorted(list(all_skills), key=len, reverse=True)
     if sorted_skills:
         pattern = r"\b(?:{})\b".format("|".join(map(re.escape, sorted_skills)))
         matches = re.finditer(pattern, text, re.IGNORECASE)
         for match in matches:
             sk_lower = match.group().lower()
-            extracted.add(display_map.get(sk_lower, sk_lower.title()))
+            if sk_lower not in ignore_terms:
+                extracted.add(display_map.get(sk_lower, sk_lower.title()))
 
-    # 2. Section-Aware & SpaCy NLP Extraction using existing get_spacy_nlp() model
-    nlp_model = get_spacy_nlp()
-    
-    # Locate Skills/Technologies section in resume text
+    # 2. Section-Aware Extraction (Skills/Technical Skills section)
     section_patterns = [
         r"(?:skills|technical skills|technologies|tools|competencies|tech stack)[\s:-]*\n?([\s\S]{1,500}?)(?=\n[A-Z\s]{4,}|\Z)",
     ]
@@ -125,55 +241,36 @@ def extract_skills_from_resume(text):
         match = re.search(sect_pat, text, re.IGNORECASE)
         if match:
             skills_block = match.group(1)
-            # Extract comma, bullet, or pipe separated terms
             tokens = re.split(r'[,•|;\n]+', skills_block)
             for token in tokens:
                 clean_tok = token.strip()
-                # Clean bullet markers and extra symbols
                 clean_tok = re.sub(r'^[^\w]+', '', clean_tok).strip()
+                tok_low = clean_tok.lower()
                 if 2 <= len(clean_tok) <= 30 and not any(c in clean_tok for c in ['@', 'http', ':']):
-                    if clean_tok.lower() not in get_non_name_words():
-                        extracted.add(clean_tok.title() if clean_tok.islower() else clean_tok)
+                    if tok_low in all_skills:
+                        extracted.add(display_map.get(tok_low, clean_tok))
+                    elif tok_low not in ignore_terms:
+                        if any(c in clean_tok for c in ['+', '#', '.', '/']) or clean_tok.endswith('.js'):
+                            extracted.add(display_map.get(tok_low, clean_tok))
 
-    # 3. Dynamic Tech Syntax Recognition (e.g. Next.js, C++, AWS, CI/CD, PyTorch)
-    tech_syntax_pattern = r"\b(?:[A-Z][a-zA-Z0-9#+.]+|\b[A-Z]{2,5}\b|\b\w+\.js\b)\b"
-    tech_matches = re.finditer(tech_syntax_pattern, text)
-    non_name_words = get_non_name_words()
-    
-    # Exclude common non-skill entities (locations, degrees, headers)
-    ignore_terms = {
-        'summary', 'experience', 'education', 'skills', 'location', 'phone', 'email', 'address',
-        'mumbai', 'delhi', 'bangalore', 'pune', 'hyderabad', 'chennai', 'kolkata', 'india',
-        'maharashtra', 'bombay', 'computer', 'science', 'engineering', 'techcorp', 'company',
-        'b.tech', 'm.tech', 'btech', 'mtech', 'bca', 'mca', 'iit', 'nit', 'university', 'college',
-        'project', 'projects'
-    }
+    # 3. Controlled Tech Syntax Recognition (e.g. Next.js, C++, CI/CD, PyTorch)
+    tech_syntax_pattern = r"\b(?:[A-Z][a-zA-Z0-9#+.]+\.js|[A-Z][a-zA-Z0-9#+.]+\.py|[A-Za-z0-9]+\.net|C\+\+|C#|CI/CD|PL/SQL|RESTful|GraphQL)\b"
+    tech_matches = re.finditer(tech_syntax_pattern, text, re.IGNORECASE)
     
     for match in tech_matches:
         term = match.group().strip()
         t_lower = term.lower()
-        if len(term) >= 2 and t_lower not in non_name_words and t_lower not in ignore_terms:
-            doc = nlp_model(term)
-            if any(token.pos_ in ['PROPN', 'NOUN'] for token in doc):
-                extracted.add(term)
+        if len(term) >= 2 and t_lower not in ignore_terms:
+            extracted.add(display_map.get(t_lower, term))
 
-    # Filter out candidate name words from top 3 lines (only for full resume documents)
-    lines = [l.strip() for l in text.split('\n') if l.strip()]
-    top_name_words = set()
-    if len(lines) > 5:
-        for l in lines[:3]:
-            if not any(c in l for c in ['@', 'http', ':']) and not any(c.isdigit() for c in l):
-                for w in re.findall(r'\b[A-Z][a-z]+\b', l):
-                    top_name_words.add(w.lower())
-
-    # Filter out duplicate variations & lowercases
+    # Final filtering and display mapping pass
     final_skills = set()
     lowered_seen = set()
     for sk in sorted(list(extracted), key=len, reverse=True):
         sk_low = sk.lower()
-        if sk_low not in lowered_seen and sk_low not in ignore_terms and sk_low not in top_name_words:
+        if sk_low not in lowered_seen and sk_low not in ignore_terms:
             lowered_seen.add(sk_low)
-            final_skills.add(sk)
+            final_skills.add(display_map.get(sk_low, sk))
 
     return sorted(list(final_skills))
 
@@ -339,6 +436,12 @@ def pred():
                 job_requirements = request.form.get("job_requirements", "").strip()
                 min_experience = float(request.form.get("min_experience", 0) or 0)
                 req_skills = set([s.lower() for s in extract_skills_from_resume(job_requirements)])
+                if job_requirements:
+                    all_skills = get_all_skills()
+                    req_low = job_requirements.lower()
+                    for s in all_skills:
+                        if re.search(r'\b' + re.escape(s) + r'\b', req_low):
+                            req_skills.add(s.lower())
                 
                 if filename.endswith('.csv'):
                     try:
@@ -384,19 +487,22 @@ def pred():
                     
                 id_col = None
                 category_col = None
+                job_profile_col = None
                 email_col = None
                 phone_col = None
                 location_col = None
                 
                 for col in df.columns:
-                    col_lower = str(col).lower()
-                    if col_lower in ['id', 'name', 'candidate', 'candidate name', 'applicant', 'candidate id']:
+                    col_lower = str(col).lower().replace(' ', '_')
+                    if col_lower in ['id', 'name', 'candidate', 'candidate_name', 'applicant', 'candidate_id']:
                         id_col = col
-                    if col_lower in ['jobtitle', 'job title', 'category', 'designation', 'role']:
+                    if col_lower in ['category', 'predicted_category']:
                         category_col = col
+                    if col_lower in ['job_profile', 'jobprofile', 'current_title', 'title', 'designation', 'role', 'jobtitle']:
+                        job_profile_col = col
                     if col_lower in ['email', 'e-mail', 'mail']:
                         email_col = col
-                    if col_lower in ['phone', 'contact', 'mobile', 'number', 'phone number']:
+                    if col_lower in ['phone', 'contact', 'mobile', 'number', 'phone_number']:
                         phone_col = col
                     if col_lower in ['location', 'address', 'city', 'region']:
                         location_col = col
@@ -406,7 +512,7 @@ def pred():
                 
                 for index, row in df.iterrows():
                     # Robust search: Combine ALL columns in the row into one string
-                    row_text = " ".join(row.astype(str).values).lower()
+                    row_text = " ".join([str(val) for val in row.values if pd.notna(val) and str(val).strip().lower() != 'nan']).lower()
                     
                     text = str(row[text_col])
                     if pd.isna(text) or text.strip() == "" or text.strip().lower() == "nan":
@@ -435,36 +541,63 @@ def pred():
                     candidate_skills = extract_skills_from_resume(text)
                     cand_skills_set = set([s.lower() for s in candidate_skills])
                     
-                    # Calculate Matched Skills for Leaderboard Display (Exact Skill Match)
+                    # Extract Smart Job Profile (preferring explicit CSV column if present)
+                    if job_profile_col and not pd.isna(row[job_profile_col]) and str(row[job_profile_col]).strip() not in ['', 'nan', 'NaN']:
+                        job_profile = str(row[job_profile_col]).strip()
+                    else:
+                        job_profile = extract_smart_job_profile(text)
+
+                    target_role = detect_target_role_from_requirements(job_requirements)
+
+                    # Calculate Matched Skills for Leaderboard Display
                     matched_skills = []
                     if len(req_skills) > 0:
-                        matched_skills = [s for s in candidate_skills if s.lower() in req_skills]
+                        for s in candidate_skills:
+                            if s.lower() in req_skills and s not in matched_skills:
+                                matched_skills.append(s)
+                        for rs in req_skills:
+                            if re.search(r'\b' + re.escape(rs) + r'\b', row_text):
+                                proper_s = rs.title()
+                                for s in candidate_skills:
+                                    if s.lower() == rs:
+                                        proper_s = s
+                                        break
+                                if proper_s not in matched_skills:
+                                    matched_skills.append(proper_s)
                     else:
                         matched_skills = candidate_skills[:4]
 
-                    # Calculate Match Score
-                    match_score = 0
+                    # Strict Dual Matching (BOTH Job Profile + Skills MUST match)
+                    role_score = calculate_role_similarity(job_profile, target_role) if target_role else 100
                     
                     if len(req_skills) > 0:
-                        overlap = req_skills.intersection(cand_skills_set)
-                        if len(overlap) > 0:
-                            skill_score = int((len(overlap) / len(req_skills)) * 100)
-                            match_score = skill_score
-                        else:
-                            # 0 matching skills = 0% match score
-                            match_score = 0
-                    
-                    # Direct Word-Boundary Text Search across row text
-                    if job_requirements and re.search(r'\b' + re.escape(req_lower) + r'\b', row_text):
-                        match_score = max(match_score, 95)
-                    
-                    match_score = int(min(match_score, 100))
-                    
+                        skill_score = int((len(matched_skills) / len(req_skills)) * 100)
+                        skill_score = min(skill_score, 100)
+                    else:
+                        skill_score = 100
+
+                    # Hard Cap / Gate Enforcement:
+                    if target_role and role_score < 50:
+                        match_score = min(skill_score, 25)
+                    elif len(req_skills) > 0 and len(matched_skills) == 0:
+                        match_score = 0
+                    elif target_role and len(req_skills) > 0:
+                        match_score = int(0.50 * skill_score + 0.50 * role_score)
+                    elif target_role:
+                        match_score = role_score
+                    elif len(req_skills) > 0:
+                        match_score = skill_score
+                    else:
+                        match_score = 75
+
                     # Apply Minimum Experience Filter
                     cand_exp_years = parse_experience_years(experience)
                     if min_experience > 0 and cand_exp_years < min_experience:
                         match_score = 0
-                    
+
+                    match_score = int(min(match_score, 100))
+                    match_status = get_match_status(match_score)
+
                     if not job_requirements or match_score > 0:
                         bulk_results.append({
                             "resume_snippet": display_name,
@@ -472,8 +605,10 @@ def pred():
                             "phone": phone,
                             "location": location,
                             "experience": experience,
+                            "job_profile": job_profile,
                             "matched_skills": matched_skills,
                             "category": predicted_category,
+                            "match_status": match_status,
                             "match_score": match_score
                         })
                     
@@ -533,6 +668,7 @@ def pred():
                                      experience=experience,
                                      location=location,
                                      links=links,
+                                     match_status=get_match_status(match_score) if job_requirements else None,
                                      match_score=match_score)
         else:
             return render_template('resume.html', message="No resume file uploaded")
@@ -618,23 +754,49 @@ def api_match_resumes():
                 exp_str = extract_experience_from_resume(text)
 
                 cand_skills = extract_skills_from_resume(text)
-                match_score = 0
+                cand_skills_set = set([s.lower() for s in cand_skills])
+                job_prof = extract_smart_job_profile(text)
+                target_role = detect_target_role_from_requirements(job_requirements)
+                role_score = calculate_role_similarity(job_prof, target_role) if target_role else 100
                 
+                req_skills = set()
+                matched_skills = []
                 if job_requirements:
                     req_skills = set([s.lower() for s in extract_skills_from_resume(job_requirements)])
-                    cand_skills_set = set([s.lower() for s in cand_skills])
-                    if len(req_skills) > 0:
-                        overlap = req_skills.intersection(cand_skills_set)
-                        if len(overlap) > 0:
-                            match_score = int((len(overlap) / len(req_skills)) * 100)
-                        else:
-                            match_score = 0
+                    all_skills = get_all_skills()
+                    for s in all_skills:
+                        if re.search(r'\b' + re.escape(s) + r'\b', job_requirements.lower()):
+                            req_skills.add(s.lower())
+
+                if len(req_skills) > 0:
+                    for s in cand_skills:
+                        if s.lower() in req_skills and s not in matched_skills:
+                            matched_skills.append(s)
+                    skill_score = int((len(matched_skills) / len(req_skills)) * 100)
+                    skill_score = min(skill_score, 100)
+                else:
+                    skill_score = 100
+                    matched_skills = cand_skills[:4]
+
+                if target_role and role_score < 50:
+                    match_score = min(skill_score, 25)
+                elif len(req_skills) > 0 and len(matched_skills) == 0:
+                    match_score = 0
+                elif target_role and len(req_skills) > 0:
+                    match_score = int(0.50 * skill_score + 0.50 * role_score)
+                elif target_role:
+                    match_score = role_score
+                elif len(req_skills) > 0:
+                    match_score = skill_score
+                else:
+                    match_score = 75
 
                 # Minimum Experience Check
                 cand_exp_years = parse_experience_years(exp_str)
                 if min_experience > 0 and cand_exp_years < min_experience:
                     match_score = 0
 
+                match_score = int(min(match_score, 100))
                 results.append({
                     'rank': index + 1,
                     'name': name,
@@ -642,8 +804,10 @@ def api_match_resumes():
                     'phone': phone,
                     'location': extract_location_from_resume(text),
                     'experience': extract_experience_from_resume(text),
+                    'job_profile': job_prof,
                     'matched_skills': cand_skills,
                     'predicted_category': predict_category(text),
+                    'match_status': get_match_status(match_score),
                     'match_score': match_score
                 })
 

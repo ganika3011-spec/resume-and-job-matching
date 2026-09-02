@@ -113,6 +113,20 @@
                     <span class="info-value" style="color: var(--success);">{{ match_score }}%</span>
                 </div>
                 {% endif %}
+                {% if match_status %}
+                <div class="info-row">
+                    <span class="info-label">Requirement Match</span>
+                    <span class="info-value">
+                        {% if match_status == 'Matched' %}
+                            <span class="status-badge status-matched">Matched</span>
+                        {% elif match_status == 'Partial Match' %}
+                            <span class="status-badge status-partial">Partial Match</span>
+                        {% else %}
+                            <span class="status-badge status-not-matched">Not Matched</span>
+                        {% endif %}
+                    </span>
+                </div>
+                {% endif %}
                 {% if links %}
                 <div class="info-row">
                     <span class="info-label">Links & Profiles</span>
@@ -165,9 +179,11 @@
                     <tr>
                         <th>RANK</th>
                         <th>CANDIDATE DETAILS</th>
+                        <th>JOB PROFILE</th>
                         <th>MATCHED SKILLS</th>
                         <th>LOCATION & EXP</th>
                         <th>PREDICTED CATEGORY</th>
+                        <th>MATCH STATUS</th>
                         <th>MATCH SCORE</th>
                     </tr>
                 </thead>
@@ -181,6 +197,13 @@
                                 <span>📧 {{ res.email }}</span><br>
                                 <span>📞 {{ res.phone }}</span>
                             </div>
+                        </td>
+                        <td>
+                            {% if res.job_profile %}
+                            <span class="job-profile-badge">{{ res.job_profile }}</span>
+                            {% else %}
+                            <span style="color: var(--text-secondary); font-size: 0.85rem;">N/A</span>
+                            {% endif %}
                         </td>
                         <td>
                             {% if res.matched_skills %}
@@ -198,6 +221,15 @@
                             <div style="font-size: 0.8rem; color: var(--text-secondary);">💼 {{ res.experience if res.experience else 'N/A' }}</div>
                         </td>
                         <td><span class="category-badge">{{ res.category }}</span></td>
+                        <td>
+                            {% if res.match_status == 'Matched' %}
+                                <span class="status-badge status-matched">Matched</span>
+                            {% elif res.match_status == 'Partial Match' %}
+                                <span class="status-badge status-partial">Partial Match</span>
+                            {% else %}
+                                <span class="status-badge status-not-matched">Not Matched</span>
+                            {% endif %}
+                        </td>
                         <td class="score">
                             <div class="score-pill" style="--score: {{ res.match_score }}%">
                                 {{ res.match_score }}%

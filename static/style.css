@@ -33,8 +33,8 @@ body {
 }
 
 .dashboard {
-    width: 100%;
-    max-width: 1000px;
+    width: 95%;
+    max-width: 1280px;
     display: flex;
     flex-direction: column;
     gap: 2rem;
@@ -348,40 +348,45 @@ input[type="file"] {
 
 .leaderboard-table th {
     background: rgba(15, 23, 42, 0.8);
-    padding: 1rem;
+    padding: 0.75rem 0.6rem;
     color: var(--text-secondary);
     font-weight: 600;
     text-transform: uppercase;
-    font-size: 0.85rem;
+    font-size: 0.75rem;
     letter-spacing: 0.5px;
     border-bottom: 1px solid var(--border-color);
+    white-space: nowrap;
 }
 
 .leaderboard-table td {
-    padding: 1rem;
+    padding: 0.75rem 0.6rem;
     border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    font-size: 0.85rem;
 }
 
 .candidate-name {
     font-weight: 600;
-    color: var(--text);
-    margin-bottom: 4px;
+    color: var(--text-primary);
+    margin-bottom: 2px;
+    font-size: 0.9rem;
 }
 
 .candidate-contact {
-    font-size: 0.8rem;
-    color: var(--text-dim);
-    line-height: 1.4;
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    line-height: 1.3;
 }
 
 .category-badge {
-    background: rgba(99, 102, 241, 0.1);
-    color: var(--primary);
-    padding: 4px 12px;
+    background: rgba(99, 102, 241, 0.15);
+    color: #a5b4fc;
+    padding: 4px 10px;
     border-radius: 20px;
-    font-size: 0.8rem;
+    font-size: 0.75rem;
     font-weight: 500;
-    border: 1px solid rgba(99, 102, 241, 0.2);
+    border: 1px solid rgba(99, 102, 241, 0.3);
+    white-space: nowrap;
+    display: inline-block;
 }
 
 .score-pill {
@@ -391,10 +396,11 @@ input[type="file"] {
     font-weight: bold;
     display: inline-block;
     color: var(--success);
+    font-size: 0.85rem;
 }
 
 .leaderboard-table tr:hover {
-    background: rgba(255, 255, 255, 0.02);
+    background: rgba(255, 255, 255, 0.03);
 }
 
 .match-score {
@@ -402,51 +408,47 @@ input[type="file"] {
     color: var(--success);
 }
 
-letter-spacing: 0.5px;
-border-bottom: 1px solid var(--border-color);
-}
-
-.leaderboard-table td {
-    padding: 1rem;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-}
-
-.candidate-name {
+/* Status Badges */
+.status-badge {
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 0.78rem;
     font-weight: 600;
-    color: var(--text);
-    margin-bottom: 4px;
+    display: inline-block;
+    letter-spacing: 0.3px;
+    text-align: center;
+    white-space: nowrap;
 }
 
-.candidate-contact {
-    font-size: 0.8rem;
-    color: var(--text-dim);
-    line-height: 1.4;
+.status-matched {
+    background: rgba(16, 185, 129, 0.15);
+    color: #34d399;
+    border: 1px solid rgba(16, 185, 129, 0.3);
+    box-shadow: 0 0 10px rgba(16, 185, 129, 0.1);
 }
 
-.category-badge {
-    background: rgba(99, 102, 241, 0.1);
-    color: var(--primary);
+.status-partial {
+    background: rgba(245, 158, 11, 0.15);
+    color: #fbbf24;
+    border: 1px solid rgba(245, 158, 11, 0.3);
+    box-shadow: 0 0 10px rgba(245, 158, 11, 0.1);
+}
+
+.status-not-matched {
+    background: rgba(239, 68, 68, 0.15);
+    color: #fca5a5;
+    border: 1px solid rgba(239, 68, 68, 0.3);
+    box-shadow: 0 0 10px rgba(239, 68, 68, 0.1);
+}
+
+.job-profile-badge {
+    background: rgba(59, 130, 246, 0.15);
+    color: #60a5fa;
     padding: 4px 12px;
     border-radius: 20px;
     font-size: 0.8rem;
-    font-weight: 500;
-    border: 1px solid rgba(99, 102, 241, 0.2);
-}
-
-.score-pill {
-    background: rgba(255, 255, 255, 0.05);
-    padding: 4px 10px;
-    border-radius: 12px;
-    font-weight: bold;
+    font-weight: 600;
+    border: 1px solid rgba(59, 130, 246, 0.3);
     display: inline-block;
-    color: var(--success);
-}
-
-.leaderboard-table tr:hover {
-    background: rgba(255, 255, 255, 0.02);
-}
-
-.match-score {
-    font-weight: 700;
-    color: var(--success);
+    white-space: nowrap;
 }
